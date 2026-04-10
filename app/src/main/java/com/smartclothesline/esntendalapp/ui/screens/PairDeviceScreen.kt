@@ -30,10 +30,11 @@ enum class PairingStep { SEARCHING, FOUND, CONFIG, SUCCESS }
 @Composable
 fun PairDeviceScreen(
     onNavigateBack: () -> Unit,
-    onPairingComplete: (String) -> Unit // <-- Agora envia uma String (o nome)
+    onPairingComplete: (String, String) -> Unit // <-- Agora envia Duas Strings (Nome e Rede)
 ) {
     var currentStep by remember { mutableStateOf(PairingStep.SEARCHING) }
-    var finalDeviceName by remember { mutableStateOf("Estendal Varanda") } // <-- Guarda o nome ao longo dos ecrãs
+    var finalDeviceName by remember { mutableStateOf("Estendal Varanda") }
+    var finalWifiName by remember { mutableStateOf("") } // <-- Guarda a rede temporariamente
     val coroutineScope = rememberCoroutineScope()
 
     val colorPrimaryDark = Color(0xFF1A5B93)
@@ -63,15 +64,16 @@ fun PairDeviceScreen(
             when (step) {
                 PairingStep.SEARCHING -> SearchingView(colorPrimaryDark, colorCyan)
                 PairingStep.FOUND -> DeviceFoundView(colorPrimaryDark, colorCyan) { currentStep = PairingStep.CONFIG }
-                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nomeDigitado ->
-                    finalDeviceName = nomeDigitado // <-- Guarda o que escreveste
+                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nomeDigitado, wifiDigitado ->
+                    finalDeviceName = nomeDigitado
+                    finalWifiName = wifiDigitado // <-- Guarda a rede que digitaste
                     coroutineScope.launch {
                         delay(2000)
                         currentStep = PairingStep.SUCCESS
                     }
                 }
                 PairingStep.SUCCESS -> SuccessView(colorPrimaryDark, colorCyan) {
-                    onPairingComplete(finalDeviceName) // <-- Envia para o GPS!
+                    onPairingComplete(finalDeviceName, finalWifiName) // <-- Envia Nome e Rede para o GPS!
                 }
             }
         }
@@ -116,10 +118,10 @@ fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, onNext: () -> Uni
 }
 
 @Composable
-fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: String, onSave: (String) -> Unit) {
+fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: String, onSave: (String, String) -> Unit) {
     var wifiName by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(initialName) } // <-- Carrega o nome
+    var deviceName by remember { mutableStateOf(initialName) }
     var showPassword by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -131,12 +133,15 @@ fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: Strin
         OutlinedTextField(value = deviceName, onValueChange = { deviceName = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
         Text("REDE WI-FI (2.4GHz)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(value = wifiName, onValueChange = { wifiName = it }, placeholder = { Text("Nome da rede") }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
+        OutlinedTextField(value = wifiName, onValueChange = { wifiName = it }, placeholder = { Text("Ex: MEO-12345") }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
         Text("PALAVRA-PASSE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
         OutlinedTextField(value = wifiPassword, onValueChange = { wifiPassword = it }, placeholder = { Text("Senha do Wi-Fi") }, visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFF94B8CC)) } }, modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
-        Button(onClick = { isSaving = true; onSave(deviceName) }, enabled = !isSaving && wifiName.isNotEmpty() && wifiPassword.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = colorPrimaryDark), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(56.dp).shadow(4.dp, RoundedCornerShape(16.dp))) {
+        Button(
+            onClick = { isSaving = true; onSave(deviceName, wifiName) }, // <-- Envia as duas variáveis agora
+            enabled = !isSaving && wifiName.isNotEmpty() && wifiPassword.isNotEmpty(),
+            colors = ButtonDefaults.buttonColors(containerColor = colorPrimaryDark), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(56.dp).shadow(4.dp, RoundedCornerShape(16.dp))) {
             if (isSaving) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) else Text("Salvar e Ligar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
         }
     }

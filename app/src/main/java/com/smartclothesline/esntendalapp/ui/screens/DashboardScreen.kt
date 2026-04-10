@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,9 +38,11 @@ data class SensorData(
 @Composable
 fun DashboardScreen(
     hasDevice: Boolean,
-    deviceName: String = "Estendal Varanda", // <-- Recebe o nome do GPS
+    deviceName: String = "Estendal Varanda",
     onNavigateToPairing: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToDeviceSettings: () -> Unit = {},
+    onNavigateToHistory: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isEstendalOpen by remember { mutableStateOf(true) }
@@ -61,7 +62,13 @@ fun DashboardScreen(
         SensorData(Icons.Rounded.WbSunny, "Luminosidade", "8.4klx", "Alta", Color(0xFF0599A0), Color(0xFFE6F5F6))
     )
 
-    Scaffold(bottomBar = { CustomBottomBar() }, containerColor = colorBackground, modifier = Modifier.fillMaxSize()) { innerPadding ->
+    Scaffold(
+        bottomBar = { CustomBottomBar(
+            currentTab = "home",
+            onHistoryClick = onNavigateToHistory,
+            onSettingsClick = onNavigateToSettings) }, // <-- MANDA A AÇÃO PARA A BARRA
+        containerColor = colorBackground,
+        modifier = Modifier.fillMaxSize()) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())) {
 
             // Passa o nome para o Cabeçalho
@@ -106,14 +113,27 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 if (hasDevice) {
-                    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF2FBFF)).border(1.dp, Color(0xFF00C2E0), RoundedCornerShape(16.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF2FBFF))
+                            .border(1.dp, Color(0xFF00C2E0), RoundedCornerShape(16.dp))
+                            .clickable { // <--- QUANDO CLICAR NO ESTENDAL
+                                showDeviceMenu = false
+                                onNavigateToDeviceSettings() // Abre as definições!
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(modifier = Modifier.size(40.dp).background(Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Checkroom, contentDescription = null, tint = Color(0xFF00C2E0)) }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(deviceName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark) // <-- Usa o nome aqui também!
+                            Text(deviceName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) { Box(modifier = Modifier.size(6.dp).background(Color(0xFF00C2E0), CircleShape)); Spacer(modifier = Modifier.width(4.dp)); Text("Online", fontSize = 12.sp, color = Color(0xFF7AAFC8), fontWeight = FontWeight.SemiBold) }
                         }
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFF00C2E0))
+                        // Mudei o "Check" para uma Roda Dentada para indicar Definições
+                        Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = Color(0xFF00C2E0))
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
@@ -156,4 +176,35 @@ fun HeaderSection(hasDevice: Boolean, deviceName: String, onDeviceClick: () -> U
 @Composable fun ControlButton(text: String, icon: ImageVector, isActive: Boolean, loading: Boolean, activeColor: Color, onClick: () -> Unit, modifier: Modifier) { val containerColor = if (isActive) activeColor else Color.White; val contentColor = if (isActive) Color.White else Color(0xFF1A5B93); val borderModifier = if (!isActive) Modifier.border(1.dp, Color(0xFFE2E8F0), CircleShape) else Modifier; Box(modifier = modifier.height(52.dp).then(borderModifier).clip(CircleShape).background(containerColor).clickable(enabled = !isActive && !loading) { onClick() }, contentAlignment = Alignment.Center) { if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.5.dp) else Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(22.dp)); Spacer(modifier = Modifier.width(6.dp)); Text(text, color = contentColor, fontSize = 15.sp, fontWeight = FontWeight.Black) } } }
 @Composable fun SensorCard(sensor: SensorData, modifier: Modifier) { Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp), modifier = modifier) { Column(modifier = Modifier.padding(16.dp)) { Box(modifier = Modifier.size(38.dp).background(sensor.bgColor, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(sensor.icon, null, tint = sensor.iconColor, modifier = Modifier.size(20.dp)) }; Spacer(modifier = Modifier.height(12.dp)); Text(sensor.value, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFF1A5B93)); Text(sensor.label, fontSize = 11.sp, color = Color(0xFF94B8CC), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp)); Text(sensor.sub, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = sensor.iconColor, modifier = Modifier.padding(top = 2.dp)) } } }
 @Composable fun AutoModeCard() { Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp), modifier = Modifier.fillMaxWidth()) { Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text("Modo Automático", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFF1A5B93)); Text("O sistema fecha automaticamente ao detectar chuva ou humidade elevada.", fontSize = 12.sp, color = Color(0xFF94B8CC), lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp, end = 12.dp)) }; Switch(checked = true, onCheckedChange = {}, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF00C2E0), uncheckedBorderColor = Color.Transparent)) } } }
-@Composable fun CustomBottomBar() { NavigationBar(containerColor = Color.White, tonalElevation = 16.dp, modifier = Modifier.shadow(16.dp)) { NavigationBarItem(selected = true, onClick = { }, icon = { Icon(Icons.Rounded.GridView, contentDescription = "Início") }, label = { Text("Início", fontWeight = FontWeight.Bold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00C2E0), selectedTextColor = Color(0xFF00C2E0), indicatorColor = Color(0xFFE5FAFD), unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))); NavigationBarItem(selected = false, onClick = { }, icon = { Icon(Icons.Rounded.BarChart, contentDescription = "Histórico") }, label = { Text("Histórico", fontWeight = FontWeight.SemiBold) }, colors = NavigationBarItemDefaults.colors(unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))); NavigationBarItem(selected = false, onClick = { }, icon = { Icon(Icons.Rounded.Settings, contentDescription = "Definições") }, label = { Text("Definições", fontWeight = FontWeight.SemiBold) }, colors = NavigationBarItemDefaults.colors(unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))) } }
+
+@Composable
+fun CustomBottomBar(
+    currentTab: String, // "home", "history" ou "settings"
+    onHomeClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {}
+) {
+    NavigationBar(containerColor = Color.White, tonalElevation = 16.dp, modifier = Modifier.shadow(16.dp)) {
+        NavigationBarItem(
+            selected = currentTab == "home",
+            onClick = onHomeClick,
+            icon = { Icon(Icons.Rounded.GridView, contentDescription = "Início") },
+            label = { Text("Início", fontWeight = FontWeight.Bold) },
+            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00C2E0), selectedTextColor = Color(0xFF00C2E0), indicatorColor = Color(0xFFE5FAFD), unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))
+        )
+        NavigationBarItem(
+            selected = currentTab == "history",
+            onClick = onHistoryClick,
+            icon = { Icon(Icons.Rounded.BarChart, contentDescription = "Histórico") },
+            label = { Text("Histórico", fontWeight = FontWeight.SemiBold) },
+            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00C2E0), selectedTextColor = Color(0xFF00C2E0), indicatorColor = Color(0xFFE5FAFD), unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))
+        )
+        NavigationBarItem(
+            selected = currentTab == "settings",
+            onClick = onSettingsClick,
+            icon = { Icon(Icons.Rounded.Settings, contentDescription = "Definições") },
+            label = { Text("Definições", fontWeight = FontWeight.SemiBold) },
+            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFF00C2E0), selectedTextColor = Color(0xFF00C2E0), indicatorColor = Color(0xFFE5FAFD), unselectedIconColor = Color(0xFF94B8CC), unselectedTextColor = Color(0xFF94B8CC))
+        )
+    }
+}
