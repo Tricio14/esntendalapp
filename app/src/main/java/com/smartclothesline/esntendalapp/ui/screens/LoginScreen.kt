@@ -36,7 +36,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(onNavigateToRegister: () -> Unit = {},
-                onNavigateToForgotPassword: () -> Unit = {}) {
+                onNavigateToForgotPassword: () -> Unit = {},
+                onNavigateToDashboard: () -> Unit = {}) {
     val coroutineScope = rememberCoroutineScope()
 
     // Estados
@@ -212,6 +213,7 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                                 coroutineScope.launch {
                                     delay(1200)
                                     loading = false
+                                    onNavigateToDashboard()
                                 }
                             },
                         contentAlignment = Alignment.Center
