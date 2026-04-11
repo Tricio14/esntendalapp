@@ -1,7 +1,9 @@
 package com.smartclothesline.esntendalapp.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.Image
-import com.smartclothesline.esntendalapp.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -31,18 +34,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.util.Log
+import com.smartclothesline.esntendalapp.R
 import com.smartclothesline.esntendalapp.api.*
+import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
-import okhttp3.ResponseBody
 
 @Composable
 fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                 onNavigateToForgotPassword: () -> Unit = {},
                 onNavigateToDashboard: () -> Unit = {}) {
     val coroutineScope = rememberCoroutineScope()
+
+    // NOVO: Precisamos do Contexto para abrir o browser do telemóvel
+    val context = LocalContext.current
 
     // Estados
     var email by remember { mutableStateOf("") }
@@ -108,15 +114,6 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                     contentScale = ContentScale.Fit
                 )
             }
-
-            /*Text(
-                text = "Secagem Conectada & Eficiente".uppercase(),
-                fontSize = 13.sp,
-                color = Color(0xFF5B9AB8),
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
-            )*/
 
             // --- CARTÃO DE LOGIN ---
             Box(
@@ -198,7 +195,11 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                             color = colorCyan,
                             modifier = Modifier
                                 .padding(top = 8.dp, bottom = 24.dp)
-                                .clickable { onNavigateToForgotPassword() }
+                                .clickable {
+                                    // NOVO: Abre a página web para recuperar a pass
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://estendal.smartclothesline.org/password_reset/"))
+                                    context.startActivity(intent)
+                                }
                         )
                     }
 
@@ -214,33 +215,38 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                             )
                             .clickable(enabled = !loading) {
                                 if (email.isBlank() || password.isBlank()) {
-                                    // Aqui podias mostrar um Toast ou mudar um estado de erro
                                     return@clickable
                                 }
 
                                 loading = true
 
                                 // Criamos o pedido
-                                val loginRequest = LoginRequest(email = email, password = password)
+                                Log.d("API_TEST", "A enviar -> Email: '${email}' | Pass: '${password}'")
+                                val loginRequest = LoginRequest(email = email.trim(), password = password.trim())
 
                                 // Chamamos o Retrofit
-                                RetrofitClient.instance.login(loginRequest).enqueue(object : Callback<ResponseBody> {
-                                    override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                                RetrofitClient.instance.login(loginRequest).enqueue(object : Callback<LoginResponse> {
+                                    override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
                                         loading = false
-                                        if (response.isSuccessful) {
-                                            // Lemos o texto bruto que o Django enviou
-                                            val textoDoDjango = response.body()?.string()
-                                            Log.d("API_TEST", "Resposta BRUTA do Servidor: $textoDoDjango")
 
-                                            // Podes fazer o onNavigateToDashboard() aqui temporariamente só para avançar
+                                        Log.d("API_TEST", "Resposta do Servidor - Código HTTP: ${response.code()}")
+
+                                        if (response.isSuccessful) {
+                                            if (response.body()?.ok == true) {
+                                                Log.d("API_TEST", "SUCESSO ABSOLUTO! Bem-vindo.")
+                                                onNavigateToDashboard()
+                                            } else {
+                                                Log.e("API_TEST", "O servidor deu 200 OK, mas o 'ok' não é true. Body recebido: ${response.body()}")
+                                            }
                                         } else {
-                                            Log.e("API_TEST", "Erro ${response.code()}: ${response.errorBody()?.string()}")
+                                            val erroRaw = response.errorBody()?.string()
+                                            Log.e("API_TEST", "FALHA CRÍTICA - Código: ${response.code()} | Detalhe que o Django enviou: $erroRaw")
                                         }
                                     }
 
-                                    override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                                    override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
                                         loading = false
-                                        Log.e("API_TEST", "Erro Crítico: ${t.message}")
+                                        Log.e("API_TEST", "Erro Crítico de Rede: ${t.message}")
                                     }
                                 })
                             },
@@ -285,12 +291,12 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                         }
                     }
 
-                    // Bottom Text (O ERRO ESTAVA AQUI, AGORA ESTÁ CORRIGIDO)
+                    // Bottom Text
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 20.dp),
-                        horizontalArrangement = Arrangement.Center // <--- A correção foi esta!
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Text("Não tem conta? ", fontSize = 14.sp, color = colorTextMuted)
                         Text(
@@ -353,7 +359,6 @@ fun CustomTextField(
                 }
                 if (isPassword) {
                     IconButton(onClick = onTogglePassword, modifier = Modifier.size(32.dp)) {
-                        // A correção do ícone foi esta: usar um emoji enquanto não instalamos os ícones completos!
                         Text(text = if (showPassword) "🙈" else "👁", fontSize = 16.sp)
                     }
                 }

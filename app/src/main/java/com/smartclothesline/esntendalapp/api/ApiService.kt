@@ -22,7 +22,7 @@ data class SensorData(
 
 interface ApiService {
     @POST("login/")
-    fun login(@Body request: LoginRequest): Call<ResponseBody>
+    fun login(@Body request: LoginRequest): Call<LoginResponse>
 
     @GET("api/device/state/")
     fun getDeviceState(@Query("serial_number") serial: String): Call<Map<String, Any>>
