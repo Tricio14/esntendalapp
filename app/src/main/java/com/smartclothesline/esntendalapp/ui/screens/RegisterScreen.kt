@@ -1,11 +1,15 @@
 package com.smartclothesline.esntendalapp.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -14,35 +18,58 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.gson.Gson
+import com.smartclothesline.esntendalapp.api.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 @Composable
-fun RegisterScreen(onNavigateToLogin: () -> Unit = {}) {
-    val coroutineScope = rememberCoroutineScope()
-
-    // Estados para os campos de texto
-    var name by remember { mutableStateOf("") }
+fun RegisterScreen(
+    onNavigateToLogin: () -> Unit = {}
+) {
+    var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
-    // Estados para as passwords
     var showPwd by remember { mutableStateOf(false) }
     var showConfirmPwd by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
 
-    // A nossa paleta de cores oficial do Estendal Inteligente
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+
+    // --- LÓGICA DE VALIDAÇÃO EM TEMPO REAL ---
+    val isLengthValid = password.length >= 8
+    val hasUpper = password.any { it.isUpperCase() }
+    val hasLower = password.any { it.isLowerCase() }
+    val hasNumber = password.any { it.isDigit() }
+    val isNotUsername = username.isNotBlank() && !password.contains(username, ignoreCase = true)
+    val passwordsMatch = password.isNotEmpty() && password == confirmPassword
+
+    // O botão só fica ativo se TUDO estiver correto e os campos preenchidos
+    val isFormValid = isLengthValid && hasUpper && hasLower && hasNumber &&
+            isNotUsername && passwordsMatch &&
+            email.isNotBlank() && username.isNotBlank()
+
+    // Navegação Automática após sucesso
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            delay(2000)
+            onNavigateToLogin()
+        }
+    }
+
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorTextSecondary = Color(0xFF7AAFC8)
-    val colorTextMuted = Color(0xFF94B8CC)
 
     Box(
         modifier = Modifier
@@ -50,164 +77,152 @@ fun RegisterScreen(onNavigateToLogin: () -> Unit = {}) {
             .background(
                 Brush.verticalGradient(
                     0.0f to Color(0xFFE0F7FD),
-                    0.35f to Color(0xFFF0FBFF),
                     1.0f to Color(0xFFF5FDFF)
                 )
             )
     ) {
-        // Onda decorativa no topo
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp) // Um pouco mais curta para caber o formulário de registo que é maior
-                .clip(RoundedCornerShape(bottomStartPercent = 60, bottomEndPercent = 60))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0x1F00C2E0), Color(0x0F1A5B93))
-                    )
-                )
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 40.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(top = 48.dp, bottom = 32.dp), // Ajustado para caber melhor no ecrã
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            // --- LOGOTIPO COMPACTO ---
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .shadow(elevation = 12.dp, shape = RoundedCornerShape(16.dp), spotColor = Color(0x4D00C2E0)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("LOGO", color = colorPrimaryDark, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // --- CARTÃO DE REGISTO ---
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .background(color = Color(0xD1FFFFFF), shape = RoundedCornerShape(32.dp))
-                    .border(width = 1.dp, color = Color(0x2E00C2E0), shape = RoundedCornerShape(32.dp))
+                    .background(Color(0xD1FFFFFF), RoundedCornerShape(32.dp))
+                    .border(1.dp, Color(0x2E00C2E0), RoundedCornerShape(32.dp))
                     .padding(horizontal = 24.dp, vertical = 28.dp)
             ) {
                 Column {
-                    Text(
-                        text = "Criar Conta \uD83D\uDE80", // Emoji Foguete
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colorPrimaryDark,
-                        letterSpacing = (-0.3).sp
-                    )
+                    Text("Criar Conta", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = colorPrimaryDark)
+                    Text("Junte-se a nós para começar", fontSize = 13.sp, color = colorTextSecondary, modifier = Modifier.padding(top = 5.dp, bottom = 24.dp))
 
-                    Text(
-                        text = "Junta-te a nós e automatiza o teu estendal",
-                        fontSize = 13.sp,
-                        color = colorTextSecondary,
-                        modifier = Modifier.padding(top = 5.dp, bottom = 24.dp)
-                    )
+                    // --- NOME DE UTILIZADOR ---
+                    Text("NOME DE UTILIZADOR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = username, onValueChange = { username = it }, placeholder = "Seu nome", icon = Icons.Default.Person, iconColor = colorCyan)
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Campo: NOME
-                    Text("NOME", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 6.dp))
-                    CustomTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        placeholder = "O teu nome",
-                        icon = Icons.Default.Person,
-                        iconColor = colorCyan
-                    )
+                    // --- E-MAIL ---
+                    Text("E-MAIL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = email, onValueChange = { email = it }, placeholder = "seu@email.com", icon = Icons.Default.Email, iconColor = colorCyan)
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    // --- PASSWORD ---
+                    Text("SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = password, onValueChange = { password = it }, placeholder = "••••••••", icon = Icons.Default.Lock, iconColor = colorCyan, isPassword = true, showPassword = showPwd, onTogglePassword = { showPwd = !showPwd })
 
-                    // Campo: E-MAIL
-                    Text("E-MAIL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 6.dp))
-                    CustomTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        placeholder = "seu@email.com",
-                        icon = Icons.Default.Email,
-                        iconColor = colorCyan
-                    )
+                    // CHECKLIST DE REGRAS (Visível mal o utilizador comece a escrever)
+                    Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
+                        PasswordRequirement("Pelo menos 8 caracteres", isLengthValid)
+                        PasswordRequirement("Pelo menos 1 letra maiúscula", hasUpper)
+                        PasswordRequirement("Pelo menos 1 letra minúscula", hasLower)
+                        PasswordRequirement("Pelo menos 1 número", hasNumber)
+                        PasswordRequirement("Diferente do nome de utilizador", isNotUsername && password.isNotEmpty())
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    // --- CONFIRMAR PASSWORD ---
+                    Text("CONFIRMAR SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, placeholder = "Repetir password", icon = Icons.Default.Lock, iconColor = colorCyan, isPassword = true, showPassword = showConfirmPwd, onTogglePassword = { showConfirmPwd = !showConfirmPwd })
 
-                    // Campo: SENHA
-                    Text("SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 6.dp))
-                    CustomTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        placeholder = "••••••••",
-                        icon = Icons.Default.Lock,
-                        iconColor = colorCyan,
-                        isPassword = true,
-                        showPassword = showPwd,
-                        onTogglePassword = { showPwd = !showPwd }
-                    )
+                    // Regra final das passwords coincidirem
+                    Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
+                        PasswordRequirement("As passwords devem coincidir", passwordsMatch)
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    // --- MENSAGENS DO SERVIDOR ---
+                    if (errorMessage != null) {
+                        Text(text = errorMessage!!, color = Color.Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 16.dp))
+                    }
+                    if (successMessage != null) {
+                        Text(text = successMessage!!, color = Color(0xFF00A86B), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(bottom = 16.dp))
+                    }
 
-                    // Campo: CONFIRMAR SENHA
-                    Text("CONFIRMAR SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 6.dp))
-                    CustomTextField(
-                        value = confirmPassword,
-                        onValueChange = { confirmPassword = it },
-                        placeholder = "••••••••",
-                        icon = Icons.Default.Lock,
-                        iconColor = colorCyan,
-                        isPassword = true,
-                        showPassword = showConfirmPwd,
-                        onTogglePassword = { showConfirmPwd = !showConfirmPwd }
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // Botão: Registar
+                    // --- BOTÃO INTELIGENTE ---
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                             .clip(RoundedCornerShape(18.dp))
+                            // Se estiver válido, fica azul/ciano. Se não, fica cinzento bloqueado!
                             .background(
-                                if (loading) Brush.linearGradient(listOf(Color(0xFF7ADDE8), Color(0xFF5FC8D4)))
-                                else Brush.linearGradient(listOf(Color(0xFF00C2E0), Color(0xFF0099B8), Color(0xFF1A5B93)))
+                                if (isFormValid && !loading) Brush.linearGradient(listOf(Color(0xFF00C2E0), Color(0xFF1A5B93)))
+                                else Brush.linearGradient(listOf(Color(0xFFB0BEC5), Color(0xFF90A4AE)))
                             )
-                            .clickable(enabled = !loading) {
+                            .clickable(enabled = isFormValid && !loading) {
                                 loading = true
-                                coroutineScope.launch {
-                                    delay(1200) // Simula o tempo de ligar ao Django
-                                    loading = false
-                                }
+                                errorMessage = null
+                                successMessage = null
+
+                                val request = RegisterRequest(username.trim(), email.trim(), password.trim(), confirmPassword.trim())
+
+                                RetrofitClient.instance.register(request).enqueue(object : Callback<RegisterResponse> {
+                                    override fun onResponse(call: Call<RegisterResponse>, response: Response<RegisterResponse>) {
+                                        loading = false
+                                        if (response.isSuccessful && response.body()?.ok == true) {
+                                            successMessage = "Conta criada com sucesso! A redirecionar..."
+                                        } else {
+                                            try {
+                                                val errorString = response.errorBody()?.string()
+                                                val errorObj = Gson().fromJson(errorString, RegisterResponse::class.java)
+                                                errorMessage = errorObj.errors?.values?.firstOrNull() ?: "Erro ao criar conta."
+                                            } catch (e: Exception) {
+                                                errorMessage = "Erro ao processar resposta do servidor."
+                                            }
+                                        }
+                                    }
+
+                                    override fun onFailure(call: Call<RegisterResponse>, t: Throwable) {
+                                        loading = false
+                                        errorMessage = "Erro de rede: Verifica a ligação."
+                                    }
+                                })
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (loading) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text("Registar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Text("Criar Conta", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     }
 
-                    // Bottom Text
+                    // --- VOLTAR AO LOGIN ---
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Text("Já tens conta? ", fontSize = 14.sp, color = colorTextMuted)
-                        Text(
-                            text = "Entrar",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorCyan,
-                            modifier = Modifier.clickable { onNavigateToLogin() }
-                        )
+                        Text("Já tem conta? ", fontSize = 14.sp, color = colorTextSecondary)
+                        Text("Entrar", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorCyan, modifier = Modifier.clickable { onNavigateToLogin() })
                     }
                 }
             }
         }
+    }
+}
+
+// Componente para desenhar cada linha da checklist de forma elegante
+@Composable
+fun PasswordRequirement(text: String, isValid: Boolean) {
+    val color = if (isValid) Color(0xFF00A86B) else Color(0xFF94B8CC) // Verde se válido, cinzento claro se não
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(vertical = 2.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.CheckCircle,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = text,
+            color = color,
+            fontSize = 11.sp,
+            fontWeight = if (isValid) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }

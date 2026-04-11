@@ -3,6 +3,7 @@ package com.smartclothesline.esntendalapp.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,35 +35,31 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.gson.Gson
 import com.smartclothesline.esntendalapp.R
 import com.smartclothesline.esntendalapp.api.*
-import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 
 @Composable
-fun LoginScreen(onNavigateToRegister: () -> Unit = {},
-                onNavigateToForgotPassword: () -> Unit = {},
-                onNavigateToDashboard: () -> Unit = {}) {
-    val coroutineScope = rememberCoroutineScope()
-
-    // NOVO: Precisamos do Contexto para abrir o browser do telemóvel
+fun LoginScreen(
+    onNavigateToRegister: () -> Unit = {},
+    onNavigateToDashboard: () -> Unit = {}
+) {
     val context = LocalContext.current
 
-    // Estados
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPwd by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Definição exata de cores do teu código React
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorTextSecondary = Color(0xFF7AAFC8)
     val colorTextMuted = Color(0xFF94B8CC)
 
-    // Fundo principal com gradiente
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -74,7 +71,7 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                 )
             )
     ) {
-        // Decoração da "onda" no topo
+        // Onda no topo
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -83,8 +80,8 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0x1F00C2E0), // rgba(0,194,224,0.12) aprox
-                            Color(0x0F1A5B93)  // rgba(26,91,147,0.06) aprox
+                            Color(0x1F00C2E0),
+                            Color(0x0F1A5B93)
                         )
                     )
                 )
@@ -93,100 +90,40 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 48.dp),
+                .padding(top = 24.dp), // Ajustado para dar espaço em cima
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // --- ÁREA DO LOGÓTIPO ---
-            Box(
+            Image(
+                painter = painterResource(id = R.drawable.logo),
+                contentDescription = "Logotipo Estendal Inteligente",
                 modifier = Modifier
-                    .size(180.dp)
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        spotColor = Color(0x4D00C2E0)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo), // SEM o .png
-                    contentDescription = "Logotipo Estendal Inteligente",
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
+                    .size(300.dp)
+                    .padding(bottom = 0.dp),
+                contentScale = ContentScale.Fit
+            )
 
             // --- CARTÃO DE LOGIN ---
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .offset(y = (-24).dp)
                     .padding(horizontal = 16.dp)
-                    .background(
-                        color = Color(0xD1FFFFFF),
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = Color(0x2E00C2E0),
-                        shape = RoundedCornerShape(32.dp)
-                    )
+                    .background(Color(0xD1FFFFFF), RoundedCornerShape(32.dp))
+                    .border(1.dp, Color(0x2E00C2E0), RoundedCornerShape(32.dp))
                     .padding(horizontal = 24.dp, vertical = 28.dp)
             ) {
                 Column {
-                    Text(
-                        text = "Bem-vindo de volta \uD83D\uDC4B",
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colorPrimaryDark,
-                        letterSpacing = (-0.3).sp
-                    )
+                    Text("Bem-vindo de volta \uD83D\uDC4B", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = colorPrimaryDark, letterSpacing = (-0.3).sp)
+                    Text("Entre na sua conta para continuar", fontSize = 13.sp, color = colorTextSecondary, modifier = Modifier.padding(top = 5.dp, bottom = 26.dp))
 
-                    Text(
-                        text = "Entre na sua conta para continuar",
-                        fontSize = 13.sp,
-                        color = colorTextSecondary,
-                        modifier = Modifier.padding(top = 5.dp, bottom = 26.dp)
-                    )
-
-                    // Campo: E-MAIL
-                    Text(
-                        text = "E-MAIL",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorPrimaryDark,
-                        letterSpacing = 0.7.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    CustomTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        placeholder = "seu@email.com",
-                        icon = Icons.Default.Email,
-                        iconColor = colorCyan
-                    )
-
+                    Text("E-MAIL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, letterSpacing = 0.7.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = email, onValueChange = { email = it }, placeholder = "seu@email.com", icon = Icons.Default.Email, iconColor = colorCyan)
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Campo: SENHA
-                    Text(
-                        text = "SENHA",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorPrimaryDark,
-                        letterSpacing = 0.7.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    CustomTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        placeholder = "••••••••",
-                        icon = Icons.Default.Lock,
-                        iconColor = colorCyan,
-                        isPassword = true,
-                        showPassword = showPwd,
-                        onTogglePassword = { showPwd = !showPwd }
-                    )
+                    Text("SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, letterSpacing = 0.7.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    CustomTextField(value = password, onValueChange = { password = it }, placeholder = "••••••••", icon = Icons.Default.Lock, iconColor = colorCyan, isPassword = true, showPassword = showPwd, onTogglePassword = { showPwd = !showPwd })
 
-                    // Link: Esqueceu a senha?
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                         Text(
                             text = "Esqueceu a senha?",
@@ -196,14 +133,17 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                             modifier = Modifier
                                 .padding(top = 8.dp, bottom = 24.dp)
                                 .clickable {
-                                    // NOVO: Abre a página web para recuperar a pass
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://estendal.smartclothesline.org/password_reset/"))
-                                    context.startActivity(intent)
+                                    val url = "https://estendal.smartclothesline.org/password_reset/?from_app=true"
+                                    val customTabsIntent = CustomTabsIntent.Builder().setShowTitle(true).build()
+                                    customTabsIntent.launchUrl(context, Uri.parse(url))
                                 }
                         )
                     }
 
-                    // Botão: Entrar
+                    if (errorMessage != null) {
+                        Text(text = errorMessage!!, color = Color.Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 16.dp))
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -215,106 +155,58 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                             )
                             .clickable(enabled = !loading) {
                                 if (email.isBlank() || password.isBlank()) {
+                                    errorMessage = "Preencha todos os campos."
                                     return@clickable
                                 }
 
                                 loading = true
+                                errorMessage = null
 
-                                // Criamos o pedido
-                                Log.d("API_TEST", "A enviar -> Email: '${email}' | Pass: '${password}'")
                                 val loginRequest = LoginRequest(email = email.trim(), password = password.trim())
 
-                                // Chamamos o Retrofit
                                 RetrofitClient.instance.login(loginRequest).enqueue(object : Callback<LoginResponse> {
                                     override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
                                         loading = false
-
-                                        Log.d("API_TEST", "Resposta do Servidor - Código HTTP: ${response.code()}")
-
-                                        if (response.isSuccessful) {
-                                            if (response.body()?.ok == true) {
-                                                Log.d("API_TEST", "SUCESSO ABSOLUTO! Bem-vindo.")
-                                                onNavigateToDashboard()
-                                            } else {
-                                                Log.e("API_TEST", "O servidor deu 200 OK, mas o 'ok' não é true. Body recebido: ${response.body()}")
-                                            }
+                                        if (response.isSuccessful && response.body()?.ok == true) {
+                                            onNavigateToDashboard()
                                         } else {
-                                            val erroRaw = response.errorBody()?.string()
-                                            Log.e("API_TEST", "FALHA CRÍTICA - Código: ${response.code()} | Detalhe que o Django enviou: $erroRaw")
+                                            try {
+                                                val erroRaw = response.errorBody()?.string()
+                                                val errorObj = Gson().fromJson(erroRaw, LoginResponse::class.java)
+                                                errorMessage = errorObj.error ?: "E-mail ou senha incorretos."
+                                            } catch (e: Exception) {
+                                                errorMessage = "Erro ao validar os dados."
+                                            }
                                         }
                                     }
 
                                     override fun onFailure(call: Call<LoginResponse>, t: Throwable) {
                                         loading = false
-                                        Log.e("API_TEST", "Erro Crítico de Rede: ${t.message}")
+                                        errorMessage = "Erro de rede. Verifica a tua ligação."
                                     }
                                 })
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (loading) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Entrar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Text("Entrar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     }
 
-                    // Divisor
+                    // Botão do Google foi removido!
+
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(vertical = 20.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0x2600C2E0))
-                        Text("ou", fontSize = 12.sp, color = colorTextMuted, modifier = Modifier.padding(horizontal = 12.dp))
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0x2600C2E0))
-                    }
-
-                    // Botão Google
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xB3FFFFFF))
-                            .border(1.5.dp, Color(0x3300C2E0), RoundedCornerShape(16.dp))
-                            .clickable { /* Ação Google */ },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("G ", color = colorPrimaryDark, fontWeight = FontWeight.ExtraBold)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Continuar com Google", color = colorPrimaryDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    // Bottom Text
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp), // Subiu para preencher o espaço do Google
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text("Não tem conta? ", fontSize = 14.sp, color = colorTextMuted)
-                        Text(
-                            text = "Criar Conta",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorCyan,
-                            modifier = Modifier.clickable { onNavigateToRegister() }
-                        )
+                        Text("Criar Conta", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorCyan, modifier = Modifier.clickable { onNavigateToRegister() })
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
 
-// Componente auxiliar
 @Composable
 fun CustomTextField(
     value: String,
@@ -344,17 +236,10 @@ fun CustomTextField(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(placeholder, color = Color(0xFF1A5B93).copy(alpha = 0.5f), fontSize = 15.sp)
-                    }
+                    if (value.isEmpty()) Text(placeholder, color = Color(0xFF1A5B93).copy(alpha = 0.5f), fontSize = 15.sp)
                     innerTextField()
                 }
                 if (isPassword) {

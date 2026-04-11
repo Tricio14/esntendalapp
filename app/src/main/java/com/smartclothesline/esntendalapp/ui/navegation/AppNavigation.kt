@@ -21,7 +21,6 @@ fun AppNavigation() {
         composable("login") {
             LoginScreen(
                 onNavigateToRegister = { navController.navigate("register") },
-                onNavigateToForgotPassword = { navController.navigate("forgot_password") },
                 onNavigateToDashboard = {
                     navController.navigate("dashboard") {
                         popUpTo("login") { inclusive = true }
@@ -34,9 +33,6 @@ fun AppNavigation() {
             RegisterScreen(onNavigateToLogin = { navController.popBackStack() })
         }
 
-        composable("forgot_password") {
-            ForgotPasswordScreen(onNavigateToLogin = { navController.popBackStack() })
-        }
 
         composable(route = "dashboard") {
             DashboardScreen(
