@@ -31,8 +31,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import android.util.Log
+import com.smartclothesline.esntendalapp.api.*
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import okhttp3.ResponseBody
 
 @Composable
 fun LoginScreen(onNavigateToRegister: () -> Unit = {},
@@ -209,12 +213,36 @@ fun LoginScreen(onNavigateToRegister: () -> Unit = {},
                                 else Brush.linearGradient(listOf(Color(0xFF00C2E0), Color(0xFF0099B8), Color(0xFF1A5B93)))
                             )
                             .clickable(enabled = !loading) {
-                                loading = true
-                                coroutineScope.launch {
-                                    delay(1200)
-                                    loading = false
-                                    onNavigateToDashboard()
+                                if (email.isBlank() || password.isBlank()) {
+                                    // Aqui podias mostrar um Toast ou mudar um estado de erro
+                                    return@clickable
                                 }
+
+                                loading = true
+
+                                // Criamos o pedido
+                                val loginRequest = LoginRequest(email = email, password = password)
+
+                                // Chamamos o Retrofit
+                                RetrofitClient.instance.login(loginRequest).enqueue(object : Callback<ResponseBody> {
+                                    override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                                        loading = false
+                                        if (response.isSuccessful) {
+                                            // Lemos o texto bruto que o Django enviou
+                                            val textoDoDjango = response.body()?.string()
+                                            Log.d("API_TEST", "Resposta BRUTA do Servidor: $textoDoDjango")
+
+                                            // Podes fazer o onNavigateToDashboard() aqui temporariamente só para avançar
+                                        } else {
+                                            Log.e("API_TEST", "Erro ${response.code()}: ${response.errorBody()?.string()}")
+                                        }
+                                    }
+
+                                    override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                                        loading = false
+                                        Log.e("API_TEST", "Erro Crítico: ${t.message}")
+                                    }
+                                })
                             },
                         contentAlignment = Alignment.Center
                     ) {
