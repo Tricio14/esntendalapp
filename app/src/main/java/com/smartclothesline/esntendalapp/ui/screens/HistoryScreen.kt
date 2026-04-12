@@ -30,22 +30,52 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import com.smartclothesline.esntendalapp.api.* // <-- NECESSÁRIO
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 data class HistoryEvent(val time: String, val type: String, val desc: String, val icon: ImageVector, val color: Color, val bg: Color)
 
 @Composable
 fun HistoryScreen(
-    hasDevice: Boolean, // <-- AGORA O HISTÓRICO SABE SE EXISTE DISPOSITIVO
+    username: String, // <-- AGORA RECEBE O NOME!
     onNavigateToHome: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
     var activeTab by remember { mutableStateOf("24h") }
 
+    // --- ESTADOS DA API ---
+    var hasDevice by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var currentTempText by remember { mutableStateOf("--°C") }
+    var currentHumidText by remember { mutableStateOf("--%") }
+
+    // --- LIGAÇÃO AO DJANGO ---
+    LaunchedEffect(username) {
+        RetrofitClient.instance.getDeviceState(username).enqueue(object : Callback<DashboardResponse> {
+            override fun onResponse(call: Call<DashboardResponse>, response: Response<DashboardResponse>) {
+                isLoading = false
+                if (response.isSuccessful && response.body()?.ok == true) {
+                    val data = response.body()!!
+                    hasDevice = data.has_device
+                    if (hasDevice && data.sensors != null) {
+                        currentTempText = data.sensors["temp"] ?: "--°C"
+                        currentHumidText = data.sensors["hum"] ?: "--%"
+                    }
+                }
+            }
+            override fun onFailure(call: Call<DashboardResponse>, t: Throwable) {
+                isLoading = false
+            }
+        })
+    }
+
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorBackground = Color(0xFFF0FBFF)
 
+    // Dados fictícios para os gráficos (até criarmos a API de histórico real)
     val temp24h = listOf(16f, 15f, 17f, 20f, 24f, 26f, 25f, 22f, 19f)
     val humid24h = listOf(78f, 80f, 75f, 70f, 62f, 58f, 60f, 65f, 72f)
     val temp7d = listOf(14f, 18f, 22f, 19f, 15f, 25f, 28f)
@@ -61,8 +91,6 @@ fun HistoryScreen(
 
     val currentTempData = when(activeTab) { "7d" -> temp7d; "30d" -> temp30d; else -> temp24h }
     val currentHumidData = when(activeTab) { "7d" -> humid7d; "30d" -> humid30d; else -> humid24h }
-    val currentTempText = when(activeTab) { "7d" -> "22°C"; "30d" -> "18°C"; else -> "24°C" }
-    val currentHumidText = when(activeTab) { "7d" -> "55%"; "30d" -> "65%"; else -> "68%" }
     val subtitleText = when(activeTab) { "7d" -> "Média 7 dias"; "30d" -> "Média 30 dias"; else -> "Últimas 24 horas" }
 
     Scaffold(
@@ -71,19 +99,17 @@ fun HistoryScreen(
         containerColor = colorBackground
     ) { innerPadding ->
 
-        // --- LÓGICA DE MOSTRAR GRÁFICOS OU ECRÃ VAZIO ---
-        if (!hasDevice) {
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colorCyan) }
+        } else if (!hasDevice) {
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(modifier = Modifier.size(120.dp).background(Color(0xFFE5FAFD), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.BarChart, contentDescription = null, tint = colorCyan, modifier = Modifier.size(50.dp))
-                }
+                Box(modifier = Modifier.size(120.dp).background(Color(0xFFE5FAFD), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.BarChart, contentDescription = null, tint = colorCyan, modifier = Modifier.size(50.dp)) }
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Nenhum Estendal", fontSize = 22.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("Adiciona um Estendal Inteligente no ecrã inicial para veres o histórico de temperatura, humidade e atividade.", fontSize = 15.sp, color = Color(0xFF7AAFC8), textAlign = TextAlign.Center, lineHeight = 22.sp)
             }
         } else {
-            // MOSTRA O HISTÓRICO NORMAL
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Row(modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).border(1.dp, colorCyan.copy(alpha = 0.12f), RoundedCornerShape(16.dp)).padding(4.dp)) {
                     listOf("24h" to "Últimas 24h", "7d" to "7 Dias", "30d" to "30 Dias").forEach { (id, label) ->

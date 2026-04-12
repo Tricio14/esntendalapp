@@ -45,7 +45,7 @@ import retrofit2.Response
 @Composable
 fun LoginScreen(
     onNavigateToRegister: () -> Unit = {},
-    onNavigateToDashboard: () -> Unit = {}
+    onNavigateToDashboard: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -168,7 +168,7 @@ fun LoginScreen(
                                     override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
                                         loading = false
                                         if (response.isSuccessful && response.body()?.ok == true) {
-                                            onNavigateToDashboard()
+                                            onNavigateToDashboard(email)
                                         } else {
                                             try {
                                                 val erroRaw = response.errorBody()?.string()

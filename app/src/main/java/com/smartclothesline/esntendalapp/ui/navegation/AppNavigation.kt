@@ -1,27 +1,26 @@
 package com.smartclothesline.esntendalapp.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.smartclothesline.esntendalapp.ui.screens.*
-import com.smartclothesline.esntendalapp.ui.screens.SettingsScreen
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
 
-    // --- AS NOSSAS VARIÁVEIS GLOBAIS (AS MEMÓRIAS) ---
-    var hasDeviceGlobal by remember { mutableStateOf(false) }
-    var deviceNameGlobal by remember { mutableStateOf("Estendal Varanda") }
-    var wifiNameGlobal by remember { mutableStateOf("Desconhecida") } // <-- Nova memória para o Wi-Fi!
+    // Esta variável guarda o nome de quem fez login
+    var usernameGlobal by remember { mutableStateOf("") }
 
     NavHost(navController = navController, startDestination = "login") {
 
         composable("login") {
             LoginScreen(
                 onNavigateToRegister = { navController.navigate("register") },
-                onNavigateToDashboard = {
+                onNavigateToDashboard = { userLogado ->
+                    usernameGlobal = userLogado
                     navController.navigate("dashboard") {
                         popUpTo("login") { inclusive = true }
                     }
@@ -30,57 +29,32 @@ fun AppNavigation() {
         }
 
         composable("register") {
-            RegisterScreen(onNavigateToLogin = { navController.popBackStack() })
+            RegisterScreen(
+                onNavigateToLogin = { navController.navigate("login") }
+            )
         }
 
-
-        composable(route = "dashboard") {
+        composable("dashboard") {
             DashboardScreen(
-                hasDevice = hasDeviceGlobal,
-                deviceName = deviceNameGlobal,
-                onNavigateToPairing = { navController.navigate("pairing") },
-                onNavigateToDeviceSettings = { navController.navigate("device_settings") },
-                onNavigateToHistory = { navController.navigate("history") },
-                onNavigateToSettings = { navController.navigate("settings") }
-            )
-        }
-
-        composable(route = "pairing") {
-            PairDeviceScreen(
-                onNavigateBack = { navController.popBackStack() },
-                // Nome E a Rede Wi-Fi
-                onPairingComplete = { nomeEscolhido, redeEscolhida ->
-                    hasDeviceGlobal = true
-                    deviceNameGlobal = nomeEscolhido
-                    wifiNameGlobal = redeEscolhida
-
-                    navController.navigate("dashboard") {
-                        popUpTo("dashboard") { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        composable(route = "device_settings") {
-            DeviceSettingsScreen(
-                currentDeviceName = deviceNameGlobal,
-                currentWifiName = wifiNameGlobal, // <-- Passa a rede para as definições
-                onNavigateBack = { navController.popBackStack() },
-                onNameChanged = { novoNome -> deviceNameGlobal = novoNome },
-                onDeviceRemoved = {
-                    hasDeviceGlobal = false
-                    navController.popBackStack()
+                username = usernameGlobal,
+                onNavigateToSettings = {
+                    navController.navigate("settings") { popUpTo("dashboard") { inclusive = false } }
                 },
-                onChangeWifi = {
-                    // O botão "Mudar Rede" manda-te de volta para o emparelhamento!
-                    navController.navigate("pairing")
+                // --- AS DUAS LINHAS NOVAS ESTÃO AQUI EM BAIXO ---
+                onNavigateToHistory = {
+                    navController.navigate("history") { popUpTo("dashboard") { inclusive = false } }
+                },
+                onNavigateToDeviceSettings = { nomeDoEstendal ->
+                    val nomeSeguro = Uri.encode(nomeDoEstendal)
+                    navController.navigate("device_settings/$nomeSeguro")
                 }
+                // ------------------------------------------------
             )
         }
 
-        composable(route = "history") {
+        composable("history") {
             HistoryScreen(
-                hasDevice = hasDeviceGlobal, // <-- Agora o Histórico sabe se há estendal!
+                username = usernameGlobal,
                 onNavigateToHome = {
                     navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = false } }
                 },
@@ -88,22 +62,38 @@ fun AppNavigation() {
             )
         }
 
-        composable(route = "settings") {
+        composable("settings") {
             SettingsScreen(
-                hasDevice = hasDeviceGlobal,     // <-- As Definições sabem se há estendal!
-                deviceName = deviceNameGlobal,   // <-- Passa o nome real!
+                username = usernameGlobal,
                 onNavigateToHome = {
                     navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = false } }
                 },
                 onNavigateToHistory = {
                     navController.navigate("history") { popUpTo("dashboard") { inclusive = false } }
                 },
-                onNavigateToDeviceSettings = {   // <-- A ponte para abrir as definições do aparelho!
-                    navController.navigate("device_settings")
+                onNavigateToDeviceSettings = { nomeDoEstendal ->
+                    // O SEGREDO ESTÁ AQUI: Codifica os espaços no nome!
+                    val nomeSeguro = Uri.encode(nomeDoEstendal)
+                    navController.navigate("device_settings/$nomeSeguro")
                 },
                 onLogout = {
                     navController.navigate("login") { popUpTo(0) }
                 }
+            )
+        }
+
+        composable("device_settings/{deviceName}") { backStackEntry ->
+            // Apanha o nome codificado da rota e descodifica-o de volta ao normal
+            val nomeSeguro = backStackEntry.arguments?.getString("deviceName") ?: "Estendal"
+            val nomeReal = Uri.decode(nomeSeguro)
+
+            DeviceSettingsScreen(
+                currentDeviceName = nomeReal,
+                currentWifiName = "A tua Rede",
+                onNavigateBack = { navController.popBackStack() },
+                onNameChanged = { /* A fazer na próxima fase */ },
+                onDeviceRemoved = { /* A fazer na próxima fase */ },
+                onChangeWifi = { /* A fazer na próxima fase */ }
             )
         }
     }

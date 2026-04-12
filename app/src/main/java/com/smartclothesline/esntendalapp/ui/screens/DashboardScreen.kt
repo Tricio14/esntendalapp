@@ -1,7 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.smartclothesline.esntendalapp.ui.screens
 
+import android.net.Uri // <-- IMPORT ADICIONADO
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -23,8 +23,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartclothesline.esntendalapp.R
+import com.smartclothesline.esntendalapp.api.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 data class SensorData(
     val icon: ImageVector,
@@ -37,44 +41,70 @@ data class SensorData(
 
 @Composable
 fun DashboardScreen(
-    hasDevice: Boolean,
-    deviceName: String = "Estendal Varanda",
+    username: String,
     onNavigateToPairing: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToDeviceSettings: () -> Unit = {},
+    onNavigateToDeviceSettings: (String) -> Unit = {}, // <-- AGORA RECEBE A STRING AQUI!
     onNavigateToHistory: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var isEstendalOpen by remember { mutableStateOf(true) }
-    var isLoading by remember { mutableStateOf(false) }
+    var isToggling by remember { mutableStateOf(false) }
     var showDeviceMenu by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    // --- ESTADOS DA API (DJANGO) ---
+    var hasDevice by remember { mutableStateOf(false) }
+    var deviceName by remember { mutableStateOf("A carregar...") }
+    var isEstendalOpen by remember { mutableStateOf(false) }
+    var sensorMap by remember { mutableStateOf<Map<String, String>?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    // --- PEDIDO AO DJANGO ---
+    LaunchedEffect(Unit) {
+        RetrofitClient.instance.getDeviceState(username).enqueue(object : Callback<DashboardResponse> {
+            override fun onResponse(call: Call<DashboardResponse>, response: Response<DashboardResponse>) {
+                isLoading = false
+                if (response.isSuccessful) {
+                    val data = response.body()
+                    if (data?.ok == true) {
+                        hasDevice = data.has_device
+                        deviceName = data.device_name ?: "Meu Estendal"
+                        isEstendalOpen = data.is_open
+                        sensorMap = data.sensors
+                    }
+                }
+            }
+            override fun onFailure(call: Call<DashboardResponse>, t: Throwable) {
+                isLoading = false
+            }
+        })
+    }
 
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorBackground = Color(0xFFF2FBFF)
 
     val sensors = listOf(
-        SensorData(Icons.Rounded.Thermostat, "Temperatura", "24°C", "Confortável", Color(0xFF00C2E0), Color(0xFFE5FAFD)),
-        SensorData(Icons.Rounded.WaterDrop, "Humidade", "68%", "Moderada", Color(0xFF1A5B93), Color(0xFFE8F0F6)),
-        SensorData(Icons.Rounded.Air, "Vento", "12km/h", "Fresco", Color(0xFF0099B8), Color(0xFFE5F5F8)),
-        SensorData(Icons.Rounded.CloudQueue, "Chuva", "Seco", "Sem chuva", Color(0xFF00C2E0), Color(0xFFE5FAFD)),
-        SensorData(Icons.Rounded.Schedule, "Secagem", "~2h", "Estimado", Color(0xFF1A5B93), Color(0xFFE8F0F6)),
-        SensorData(Icons.Rounded.WbSunny, "Luminosidade", "8.4klx", "Alta", Color(0xFF0599A0), Color(0xFFE6F5F6))
+        SensorData(Icons.Rounded.Thermostat, "Temperatura", sensorMap?.get("temp") ?: "--", "Exterior", Color(0xFF00C2E0), Color(0xFFE5FAFD)),
+        SensorData(Icons.Rounded.WaterDrop, "Humidade", sensorMap?.get("hum") ?: "--", "Relativa", Color(0xFF1A5B93), Color(0xFFE8F0F6)),
+        SensorData(Icons.Rounded.CloudQueue, "Estado", sensorMap?.get("rain") ?: "--", "Chuva", Color(0xFF0099B8), Color(0xFFE5F5F8))
     )
 
     Scaffold(
         bottomBar = { CustomBottomBar(
             currentTab = "home",
             onHistoryClick = onNavigateToHistory,
-            onSettingsClick = onNavigateToSettings) }, // <-- MANDA A AÇÃO PARA A BARRA
+            onSettingsClick = onNavigateToSettings) },
         containerColor = colorBackground,
         modifier = Modifier.fillMaxSize()) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())) {
 
-            // Passa o nome para o Cabeçalho
             HeaderSection(hasDevice = hasDevice, deviceName = deviceName, onDeviceClick = { showDeviceMenu = true })
 
-            if (!hasDevice) {
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF00C2E0))
+                }
+            } else if (!hasDevice) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(modifier = Modifier.size(120.dp).background(Color(0xFFE5FAFD), CircleShape).border(2.dp, Color(0xFF00C2E0).copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.WifiTethering, contentDescription = null, tint = Color(0xFF00C2E0), modifier = Modifier.size(50.dp)) }
                     Spacer(modifier = Modifier.height(32.dp))
@@ -93,7 +123,7 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     StatusCard(isOpen = isEstendalOpen)
                     Spacer(modifier = Modifier.height(20.dp))
-                    ControlSection(isOpen = isEstendalOpen, loading = isLoading) { open -> coroutineScope.launch { isLoading = true; delay(800); isEstendalOpen = open; isLoading = false } }
+                    ControlSection(isOpen = isEstendalOpen, loading = isToggling) { open -> coroutineScope.launch { isToggling = true; delay(800); isEstendalOpen = open; isToggling = false } }
                     Spacer(modifier = Modifier.height(28.dp))
                     Text("Sensores em Tempo Real", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 16.dp))
                     val rows = sensors.chunked(3)
@@ -119,9 +149,10 @@ fun DashboardScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFFF2FBFF))
                             .border(1.dp, Color(0xFF00C2E0), RoundedCornerShape(16.dp))
-                            .clickable { // <--- QUANDO CLICAR NO ESTENDAL
+                            .clickable {
                                 showDeviceMenu = false
-                                onNavigateToDeviceSettings() // Abre as definições!
+                                // O SEGREDO ESTÁ AQUI: Enviamos o deviceName para o AppNavigation!
+                                onNavigateToDeviceSettings(deviceName)
                             }
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -132,7 +163,6 @@ fun DashboardScreen(
                             Text(deviceName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) { Box(modifier = Modifier.size(6.dp).background(Color(0xFF00C2E0), CircleShape)); Spacer(modifier = Modifier.width(4.dp)); Text("Online", fontSize = 12.sp, color = Color(0xFF7AAFC8), fontWeight = FontWeight.SemiBold) }
                         }
-                        // Mudei o "Check" para uma Roda Dentada para indicar Definições
                         Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = Color(0xFF00C2E0))
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -156,7 +186,6 @@ fun HeaderSection(hasDevice: Boolean, deviceName: String, onDeviceClick: () -> U
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // <-- A MUDANÇA ESTÁ AQUI: Imprime o nome exato!
                     Text(if (hasDevice) deviceName else "Adicionar Estendal", fontWeight = FontWeight.Black, fontSize = 17.sp, color = Color(0xFF1A5B93))
                     Icon(Icons.Rounded.KeyboardArrowDown, null, modifier = Modifier.size(18.dp), tint = Color(0xFF7AAFC8))
                 }

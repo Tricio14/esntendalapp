@@ -1,55 +1,38 @@
 package com.smartclothesline.esntendalapp.api
 
-import com.google.gson.annotations.SerializedName
 import retrofit2.Call
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
-import retrofit2.http.Query
+import retrofit2.http.*
+import com.google.gson.annotations.SerializedName
 
-// --- Modelos de dados para o Login ---
+// --- MODELOS DE LOGIN ---
 data class LoginRequest(
     @SerializedName("username") val email: String,
     @SerializedName("password") val password: String
 )
-
 data class LoginResponse(val ok: Boolean, val error: String?)
 
+// --- MODELOS DE REGISTO ---
+data class RegisterRequest(val username: String, val email: String, val password1: String, val password2: String)
+data class RegisterResponse(val ok: Boolean, val errors: Map<String, String>?)
 
-// --- Modelos de dados para o Registo ---
-data class RegisterRequest(
-    val username: String,
-    val email: String,
-    @SerializedName("password1") val passwordOne: String,
-    @SerializedName("password2") val passwordTwo: String
-)
-
-data class RegisterResponse(
+// --- MODELO DO DASHBOARD (A PEÇA QUE FALTAVA!) ---
+data class DashboardResponse(
     val ok: Boolean,
-    val message: String?,
-    val errors: Map<String, String>?
+    val has_device: Boolean,
+    val device_name: String?,
+    val is_open: Boolean,
+    val sensors: Map<String, String>?
 )
 
-
-// --- Modelos para os Sensores ---
-data class SensorData(
-    val temperature: Float,
-    val humidity: Float,
-    val light_level: Int,
-    val rain: Boolean
-)
-
-
-// --- Interface principal do Retrofit ---
+// --- A TUA INTERFACE DE ROTAS ---
 interface ApiService {
-
     @POST("login/")
     fun login(@Body request: LoginRequest): Call<LoginResponse>
 
     @POST("registo/")
     fun register(@Body request: RegisterRequest): Call<RegisterResponse>
 
+    // A rota que o Dashboard usa para pedir os dados
     @GET("api/device/state/")
-    fun getDeviceState(@Query("serial_number") serial: String): Call<Map<String, Any>>
-
+    fun getDeviceState(@Query("username") user: String): Call<DashboardResponse>
 }
