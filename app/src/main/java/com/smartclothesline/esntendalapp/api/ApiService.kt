@@ -15,13 +15,24 @@ data class LoginResponse(val ok: Boolean, val error: String?)
 data class RegisterRequest(val username: String, val email: String, val password1: String, val password2: String)
 data class RegisterResponse(val ok: Boolean, val errors: Map<String, String>?)
 
-// --- MODELO DO DASHBOARD (A PEÇA QUE FALTAVA!) ---
+// --- MODELO DO DASHBOARD ---
 data class DashboardResponse(
     val ok: Boolean,
     val has_device: Boolean,
     val device_name: String?,
     val is_open: Boolean,
     val sensors: Map<String, String>?
+)
+
+// --- MODELOS DE CONTROLO (NOVOS) ---
+data class ControlRequest(
+    val serial_number: String,
+    val action: String // Tem de ser "open" ou "close"
+)
+
+data class ControlResponse(
+    val ok: Boolean,
+    val state: String?
 )
 
 // --- A TUA INTERFACE DE ROTAS ---
@@ -35,4 +46,8 @@ interface ApiService {
     // A rota que o Dashboard usa para pedir os dados
     @GET("api/device/state/")
     fun getDeviceState(@Query("username") user: String): Call<DashboardResponse>
+
+    // A nova rota para enviar a ordem de abrir/fechar
+    @POST("api/control/")
+    fun controlDevice(@Body request: ControlRequest): Call<ControlResponse>
 }

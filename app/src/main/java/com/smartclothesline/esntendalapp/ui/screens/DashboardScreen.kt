@@ -1,7 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package com.smartclothesline.esntendalapp.ui.screens
 
-import android.net.Uri // <-- IMPORT ADICIONADO
+import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartclothesline.esntendalapp.R
 import com.smartclothesline.esntendalapp.api.*
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import retrofit2.Call
 import retrofit2.Callback
@@ -44,7 +43,7 @@ fun DashboardScreen(
     username: String,
     onNavigateToPairing: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToDeviceSettings: (String) -> Unit = {}, // <-- AGORA RECEBE A STRING AQUI!
+    onNavigateToDeviceSettings: (String) -> Unit = {},
     onNavigateToHistory: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -59,7 +58,7 @@ fun DashboardScreen(
     var sensorMap by remember { mutableStateOf<Map<String, String>?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // --- PEDIDO AO DJANGO ---
+    // --- PEDIDO AO DJANGO (GET INICIAL) ---
     LaunchedEffect(Unit) {
         RetrofitClient.instance.getDeviceState(username).enqueue(object : Callback<DashboardResponse> {
             override fun onResponse(call: Call<DashboardResponse>, response: Response<DashboardResponse>) {
@@ -123,7 +122,35 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     StatusCard(isOpen = isEstendalOpen)
                     Spacer(modifier = Modifier.height(20.dp))
-                    ControlSection(isOpen = isEstendalOpen, loading = isToggling) { open -> coroutineScope.launch { isToggling = true; delay(800); isEstendalOpen = open; isToggling = false } }
+
+                    // --- NOVA LÓGICA DE CONTROLO AQUI ---
+                    ControlSection(isOpen = isEstendalOpen, loading = isToggling) { open ->
+                        isToggling = true
+
+                        val actionCommand = if (open) "open" else "close"
+                        // SUBSTITUI ISTO PELO SERIAL NUMBER REAL DO TEU ESP32
+                        val esp32SerialNumber = "SCL-1234"
+
+                        val request = ControlRequest(serial_number = esp32SerialNumber, action = actionCommand)
+
+                        RetrofitClient.instance.controlDevice(request).enqueue(object : Callback<ControlResponse> {
+                            override fun onResponse(call: Call<ControlResponse>, response: Response<ControlResponse>) {
+                                isToggling = false
+                                if (response.isSuccessful && response.body()?.ok == true) {
+                                    isEstendalOpen = open
+                                } else {
+                                    println("Falha no servidor. Erro: ${response.code()}")
+                                }
+                            }
+
+                            override fun onFailure(call: Call<ControlResponse>, t: Throwable) {
+                                isToggling = false
+                                println("Erro de Rede: ${t.localizedMessage}")
+                            }
+                        })
+                    }
+                    // ------------------------------------
+
                     Spacer(modifier = Modifier.height(28.dp))
                     Text("Sensores em Tempo Real", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 16.dp))
                     val rows = sensors.chunked(3)
@@ -151,7 +178,6 @@ fun DashboardScreen(
                             .border(1.dp, Color(0xFF00C2E0), RoundedCornerShape(16.dp))
                             .clickable {
                                 showDeviceMenu = false
-                                // O SEGREDO ESTÁ AQUI: Enviamos o deviceName para o AppNavigation!
                                 onNavigateToDeviceSettings(deviceName)
                             }
                             .padding(16.dp),
@@ -208,7 +234,7 @@ fun HeaderSection(hasDevice: Boolean, deviceName: String, onDeviceClick: () -> U
 
 @Composable
 fun CustomBottomBar(
-    currentTab: String, // "home", "history" ou "settings"
+    currentTab: String,
     onHomeClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {}
