@@ -1,7 +1,12 @@
 package com.smartclothesline.esntendalapp.ui.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -40,7 +45,6 @@ fun AppNavigation() {
                 onNavigateToSettings = {
                     navController.navigate("settings") { popUpTo("dashboard") { inclusive = false } }
                 },
-                // --- AS DUAS LINHAS NOVAS ESTÃO AQUI EM BAIXO ---
                 onNavigateToHistory = {
                     navController.navigate("history") { popUpTo("dashboard") { inclusive = false } }
                 },
@@ -48,7 +52,6 @@ fun AppNavigation() {
                     val nomeSeguro = Uri.encode(nomeDoEstendal)
                     navController.navigate("device_settings/$nomeSeguro")
                 }
-                // ------------------------------------------------
             )
         }
 
@@ -71,8 +74,11 @@ fun AppNavigation() {
                 onNavigateToHistory = {
                     navController.navigate("history") { popUpTo("dashboard") { inclusive = false } }
                 },
+                // ---> AQUI ESTÁ A LIGAÇÃO PARA O PERFIL <---
+                onNavigateToProfile = {
+                    navController.navigate("profile")
+                },
                 onNavigateToDeviceSettings = { nomeDoEstendal ->
-                    // O SEGREDO ESTÁ AQUI: Codifica os espaços no nome!
                     val nomeSeguro = Uri.encode(nomeDoEstendal)
                     navController.navigate("device_settings/$nomeSeguro")
                 },
@@ -94,6 +100,13 @@ fun AppNavigation() {
                 onNameChanged = { /* A fazer na próxima fase */ },
                 onDeviceRemoved = { /* A fazer na próxima fase */ },
                 onChangeWifi = { /* A fazer na próxima fase */ }
+            )
+        }
+
+        composable("profile") {
+            ProfileScreen(
+                username = usernameGlobal, // Passamos o email/user para ele ir buscar os dados
+                onNavigateBack = { navController.popBackStack() } // Botão para voltar para trás
             )
         }
     }

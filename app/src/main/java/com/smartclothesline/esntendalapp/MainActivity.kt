@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.smartclothesline.esntendalapp.api.TokenManager
 import com.smartclothesline.esntendalapp.ui.navigation.AppNavigation
 import com.smartclothesline.esntendalapp.ui.screens.LoginScreen
 import com.smartclothesline.esntendalapp.ui.screens.RegisterScreen
@@ -19,6 +20,7 @@ import com.smartclothesline.esntendalapp.ui.theme.EsntendalappTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TokenManager.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             EsntendalappTheme {

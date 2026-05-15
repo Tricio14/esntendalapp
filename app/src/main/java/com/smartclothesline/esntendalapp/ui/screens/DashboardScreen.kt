@@ -1,7 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package com.smartclothesline.esntendalapp.ui.screens
 
-import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartclothesline.esntendalapp.R
 import com.smartclothesline.esntendalapp.api.*
-import kotlinx.coroutines.launch
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -40,41 +39,53 @@ data class SensorData(
 
 @Composable
 fun DashboardScreen(
-    username: String,
+    username: String, // Recebemos o E-mail ou Nome real
     onNavigateToPairing: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     onNavigateToDeviceSettings: (String) -> Unit = {},
     onNavigateToHistory: () -> Unit = {}
 ) {
-    val coroutineScope = rememberCoroutineScope()
     var isToggling by remember { mutableStateOf(false) }
     var showDeviceMenu by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // --- ESTADOS DA API (DJANGO) ---
+    // --- ESTADOS DA API ---
     var hasDevice by remember { mutableStateOf(false) }
+    var meusEstendais by remember { mutableStateOf<List<EstendalResumo>>(emptyList()) }
     var deviceName by remember { mutableStateOf("A carregar...") }
     var isEstendalOpen by remember { mutableStateOf(false) }
     var sensorMap by remember { mutableStateOf<Map<String, String>?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // --- PEDIDO AO DJANGO (GET INICIAL) ---
-    LaunchedEffect(Unit) {
+    // IGUAL AO HISTORY E SETTINGS: Chama o getDeviceState(username)
+    LaunchedEffect(username) {
         RetrofitClient.instance.getDeviceState(username).enqueue(object : Callback<DashboardResponse> {
             override fun onResponse(call: Call<DashboardResponse>, response: Response<DashboardResponse>) {
                 isLoading = false
-                if (response.isSuccessful) {
-                    val data = response.body()
-                    if (data?.ok == true) {
-                        hasDevice = data.has_device
+                if (response.isSuccessful && response.body()?.ok == true) {
+                    val data = response.body()!!
+                    Log.d("TESTE_API", "SUCESSO! O Django mandou: $data")
+
+                    hasDevice = data.has_device
+                    if (hasDevice) {
                         deviceName = data.device_name ?: "Meu Estendal"
                         isEstendalOpen = data.is_open
-                        sensorMap = data.sensors
+
+                        meusEstendais = data.lista_estendais ?: emptyList()
+
+                        sensorMap = mapOf(
+                            "temp" to (data.sensors?.get("temp") ?: "--°C"),
+                            "hum" to (data.sensors?.get("hum") ?: "--%"),
+                            "rain" to (data.sensors?.get("rain") ?: "--")
+                        )
                     }
+                } else {
+                    Log.e("TESTE_API", "ERRO NO SERVIDOR: Código ${response.code()}")
                 }
             }
             override fun onFailure(call: Call<DashboardResponse>, t: Throwable) {
                 isLoading = false
+                Log.e("TESTE_API", "FALHOU A NET: ${t.localizedMessage}")
             }
         })
     }
@@ -83,8 +94,8 @@ fun DashboardScreen(
     val colorBackground = Color(0xFFF2FBFF)
 
     val sensors = listOf(
-        SensorData(Icons.Rounded.Thermostat, "Temperatura", sensorMap?.get("temp") ?: "--", "Exterior", Color(0xFF00C2E0), Color(0xFFE5FAFD)),
-        SensorData(Icons.Rounded.WaterDrop, "Humidade", sensorMap?.get("hum") ?: "--", "Relativa", Color(0xFF1A5B93), Color(0xFFE8F0F6)),
+        SensorData(Icons.Rounded.Thermostat, "Temperatura", sensorMap?.get("temp") ?: "--°C", "Exterior", Color(0xFF00C2E0), Color(0xFFE5FAFD)),
+        SensorData(Icons.Rounded.WaterDrop, "Humidade", sensorMap?.get("hum") ?: "--%", "Relativa", Color(0xFF1A5B93), Color(0xFFE8F0F6)),
         SensorData(Icons.Rounded.CloudQueue, "Estado", sensorMap?.get("rain") ?: "--", "Chuva", Color(0xFF0099B8), Color(0xFFE5F5F8))
     )
 
@@ -123,15 +134,17 @@ fun DashboardScreen(
                     StatusCard(isOpen = isEstendalOpen)
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // --- NOVA LÓGICA DE CONTROLO AQUI ---
+                    // --- LÓGICA DE CONTROLO HTTP LIMPA ---
                     ControlSection(isOpen = isEstendalOpen, loading = isToggling) { open ->
                         isToggling = true
-
                         val actionCommand = if (open) "open" else "close"
-                        // SUBSTITUI ISTO PELO SERIAL NUMBER REAL DO TEU ESP32
-                        val esp32SerialNumber = "SCL-1234"
 
-                        val request = ControlRequest(serial_number = esp32SerialNumber, action = actionCommand)
+                        // Forçamos o ID do estendal do Chico já que a API antiga não devolve
+                        val request = ControlRequest(
+                            serial_number = "SCL-1235",
+                            action = actionCommand,
+                            hash = "12345"
+                        )
 
                         RetrofitClient.instance.controlDevice(request).enqueue(object : Callback<ControlResponse> {
                             override fun onResponse(call: Call<ControlResponse>, response: Response<ControlResponse>) {
@@ -170,28 +183,37 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 if (hasDevice) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF2FBFF))
-                            .border(1.dp, Color(0xFF00C2E0), RoundedCornerShape(16.dp))
-                            .clickable {
-                                showDeviceMenu = false
-                                onNavigateToDeviceSettings(deviceName)
+                    // O FOR-EACH VAI DESENHAR TODOS OS ESTENDAIS QUE O DJANGO MANDOU!
+                    meusEstendais.forEach { estendal ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (estendal.nome == deviceName) Color(0xFFF2FBFF) else Color.White)
+                                .border(1.dp, if (estendal.nome == deviceName) Color(0xFF00C2E0) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    showDeviceMenu = false
+                                    // Aqui mais tarde podes mudar de estendal!
+                                }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(40.dp).background(Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Checkroom, contentDescription = null, tint = Color(0xFF00C2E0))
                             }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(modifier = Modifier.size(40.dp).background(Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Checkroom, contentDescription = null, tint = Color(0xFF00C2E0)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(deviceName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) { Box(modifier = Modifier.size(6.dp).background(Color(0xFF00C2E0), CircleShape)); Spacer(modifier = Modifier.width(4.dp)); Text("Online", fontSize = 12.sp, color = Color(0xFF7AAFC8), fontWeight = FontWeight.SemiBold) }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(estendal.nome, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                                    Box(modifier = Modifier.size(6.dp).background(Color(0xFF00C2E0), CircleShape))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Online", fontSize = 12.sp, color = Color(0xFF7AAFC8), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = Color(0xFF00C2E0), modifier = Modifier.clickable { onNavigateToDeviceSettings(estendal.nome) })
                         }
-                        Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = Color(0xFF00C2E0))
+                        Spacer(modifier = Modifier.height(12.dp))
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp)).clickable { showDeviceMenu = false; onNavigateToPairing() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

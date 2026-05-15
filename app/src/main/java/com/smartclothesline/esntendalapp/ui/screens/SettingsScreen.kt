@@ -2,9 +2,6 @@
 
 package com.smartclothesline.esntendalapp.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,22 +35,24 @@ fun SettingsScreen(
     username: String,
     onNavigateToHome: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToDeviceSettings: (String) -> Unit, // <-- Agora recebe corretamente a String
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToDeviceSettings: (String) -> Unit,
     onLogout: () -> Unit
 ) {
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorBackground = Color(0xFFF0FBFF)
 
-    var autoMode by remember { mutableStateOf(true) }
-    var nightMode by remember { mutableStateOf(false) }
-
-    // --- ESTADOS DA API ---
+    // --- ESTADOS DA API E DA GAVETA ---
     var hasDevice by remember { mutableStateOf(false) }
-    var deviceName by remember { mutableStateOf("A carregar...") }
+    var meusEstendais by remember { mutableStateOf<List<EstendalResumo>>(emptyList()) }
+    var displayName by remember { mutableStateOf(username) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // --- LIGAÇÃO AO DJANGO ---
+    // Controladores da Gaveta (Pop-up inferior)
+    var showDeviceMenu by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     LaunchedEffect(username) {
         RetrofitClient.instance.getDeviceState(username).enqueue(object : Callback<DashboardResponse> {
             override fun onResponse(call: Call<DashboardResponse>, response: Response<DashboardResponse>) {
@@ -60,8 +60,9 @@ fun SettingsScreen(
                 if (response.isSuccessful && response.body()?.ok == true) {
                     val data = response.body()!!
                     hasDevice = data.has_device
-                    if (hasDevice) {
-                        deviceName = data.device_name ?: "Meu Estendal"
+                    meusEstendais = data.lista_estendais ?: emptyList()
+                    if (!data.username.isNullOrEmpty()) {
+                        displayName = data.username
                     }
                 }
             }
@@ -80,17 +81,22 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // --- PERFIL DO UTILIZADOR ---
-            Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp), modifier = Modifier.fillMaxWidth().border(1.dp, colorCyan.copy(alpha = 0.14f), RoundedCornerShape(20.dp))) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, colorCyan.copy(alpha = 0.14f), RoundedCornerShape(20.dp)).clickable { onNavigateToProfile() }
+            ) {
                 Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(colorCyan, colorPrimaryDark))))
                 Row(modifier = Modifier.fillMaxWidth().background(Color.White).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(54.dp).background(Brush.linearGradient(listOf(colorCyan, colorPrimaryDark)), RoundedCornerShape(14.dp)).shadow(8.dp, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                        Text(username.take(1).uppercase(), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text(displayName.take(1).uppercase(), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(username, fontSize = 16.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
-                        Text(if (hasDevice) "Conta Ativa" else "Sem Estendal", fontSize = 13.sp, color = Color(0xFF7AAFC8))
+                        Text(text = displayName, fontSize = 16.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("Gerir Perfil da Conta", fontSize = 13.sp, color = Color(0xFF7AAFC8))
                     }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFFB0D0DE))
                 }
             }
 
@@ -105,32 +111,25 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- AUTOMAÇÃO E NOTIFICAÇÕES ---
-            SectionTitle("Automação")
-            SettingsCard {
-                AppSettingRow(icon = Icons.Rounded.FlashOn, iconColor = colorCyan, title = "Modo Automático", subtitle = "Fecha ao detectar chuva") { CustomToggle(on = autoMode, onToggle = { autoMode = it }) }
-                HorizontalDivider(color = colorCyan.copy(alpha = 0.08f))
-                AppSettingRow(icon = Icons.Rounded.NightlightRound, iconColor = colorPrimaryDark, title = "Modo Nocturno", subtitle = "Fecha às 22:00") { CustomToggle(on = nightMode, onToggle = { nightMode = it }) }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
             // --- DISPOSITIVO E SUPORTE ---
             SectionTitle("Sistema")
             SettingsCard {
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colorCyan, modifier = Modifier.size(24.dp)) }
                     HorizontalDivider(color = colorCyan.copy(alpha = 0.08f))
-                } else if (hasDevice) {
+                } else {
+                    // APENAS UM BOTÃO QUE ABRE A GAVETA!
+                    val qtd = meusEstendais.size
+                    val subtitulo = if (qtd == 0) "Nenhum estendal" else if (qtd == 1) "1 dispositivo associado" else "$qtd dispositivos associados"
+
                     AppSettingRow(
-                        icon = Icons.Rounded.Wifi, iconColor = colorCyan, title = deviceName, subtitle = "Online · Firmware v2.4.1",
-                        modifier = Modifier.clickable { onNavigateToDeviceSettings(deviceName) } // <-- Corrigido (Sem o 'a') e com parâmetro!
+                        icon = Icons.Rounded.Devices,
+                        iconColor = colorCyan,
+                        title = "Os Meus Dispositivos",
+                        subtitle = subtitulo,
+                        modifier = Modifier.clickable { if (hasDevice) showDeviceMenu = true }
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(8.dp).background(colorCyan, CircleShape))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFB0D0DE))
-                        }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFB0D0DE))
                     }
                     HorizontalDivider(color = colorCyan.copy(alpha = 0.08f))
                 }
@@ -149,6 +148,44 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+
+    // --- A GAVETA (POP-UP) DOS ESTENDAIS ---
+    if (showDeviceMenu) {
+        ModalBottomSheet(onDismissRequest = { showDeviceMenu = false }, sheetState = sheetState, containerColor = Color.White, dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD9E2E8)) }) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 40.dp)) {
+                Text("Gerir Dispositivos", fontSize = 20.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
+                Text("Escolhe o estendal que pretendes configurar.", fontSize = 14.sp, color = Color(0xFF7AAFC8))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                meusEstendais.forEach { estendal ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                            .clickable {
+                                showDeviceMenu = false
+                                onNavigateToDeviceSettings(estendal.nome)
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.size(40.dp).background(Color(0xFFF0F5F9), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Wifi, contentDescription = null, tint = colorPrimaryDark)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(estendal.nome, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
+                            Text("Online · Firmware v2.4.1", fontSize = 12.sp, color = Color(0xFF7AAFC8))
+                        }
+                        Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = colorCyan)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -157,5 +194,3 @@ fun SectionTitle(text: String) { Text(text, fontSize = 11.sp, fontWeight = FontW
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) { Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF00C2E0).copy(alpha = 0.14f), RoundedCornerShape(24.dp)), content = content) }
 @Composable
 fun AppSettingRow(icon: ImageVector, iconColor: Color, title: String, subtitle: String, modifier: Modifier = Modifier, trailingContent: @Composable () -> Unit) { Row(modifier = Modifier.fillMaxWidth().then(modifier).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { Box(modifier = Modifier.size(36.dp).background(iconColor.copy(alpha = 0.09f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = iconColor, modifier = Modifier.size(16.dp)) }; Spacer(modifier = Modifier.width(16.dp)); Column(modifier = Modifier.weight(1f)) { Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A5B93)); Text(subtitle, fontSize = 12.sp, color = Color(0xFF7AAFC8), modifier = Modifier.padding(top = 2.dp)) }; trailingContent() } }
-@Composable
-fun CustomToggle(on: Boolean, onToggle: (Boolean) -> Unit) { val bgColor by animateColorAsState(if (on) Color(0xFF00C2E0) else Color(0xFF00C2E0).copy(alpha = 0.15f), tween(250)); val circleOffset by animateDpAsState(if (on) 22.dp else 2.dp, tween(250)); Box(modifier = Modifier.width(46.dp).height(26.dp).background(bgColor, RoundedCornerShape(13.dp)).clickable { onToggle(!on) }) { Box(modifier = Modifier.size(22.dp).offset(x = circleOffset, y = 2.dp).background(Color.White, CircleShape).shadow(2.dp, CircleShape)) } }
