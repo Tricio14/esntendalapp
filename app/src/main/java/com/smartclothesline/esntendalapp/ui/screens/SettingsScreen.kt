@@ -2,6 +2,7 @@
 
 package com.smartclothesline.esntendalapp.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,9 @@ fun SettingsScreen(
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorBackground = Color(0xFFF0FBFF)
+
+    // Variável para mostrar os avisos (Toast)
+    val context = LocalContext.current
 
     // --- ESTADOS DA API E DA GAVETA ---
     var hasDevice by remember { mutableStateOf(false) }
@@ -111,14 +116,18 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- DISPOSITIVO E SUPORTE ---
+            // --- SISTEMA (AGORA CLEAN E INDIVIDUAL) ---
             SectionTitle("Sistema")
-            SettingsCard {
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, colorCyan.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+            ) {
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colorCyan, modifier = Modifier.size(24.dp)) }
-                    HorizontalDivider(color = colorCyan.copy(alpha = 0.08f))
                 } else {
-                    // APENAS UM BOTÃO QUE ABRE A GAVETA!
                     val qtd = meusEstendais.size
                     val subtitulo = if (qtd == 0) "Nenhum estendal" else if (qtd == 1) "1 dispositivo associado" else "$qtd dispositivos associados"
 
@@ -127,15 +136,17 @@ fun SettingsScreen(
                         iconColor = colorCyan,
                         title = "Os Meus Dispositivos",
                         subtitle = subtitulo,
-                        modifier = Modifier.clickable { if (hasDevice) showDeviceMenu = true }
+                        modifier = Modifier.clickable {
+                            if (hasDevice && meusEstendais.isNotEmpty()) {
+                                showDeviceMenu = true
+                            } else {
+                                Toast.makeText(context, "Nenhum estendal associado. Vai ao Início para adicionar!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     ) {
                         Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFB0D0DE))
                     }
-                    HorizontalDivider(color = colorCyan.copy(alpha = 0.08f))
                 }
-
-                // Suporte
-                AppSettingRow(icon = Icons.Rounded.HelpOutline, iconColor = Color(0xFF0099B8), title = "Suporte & Ajuda", subtitle = "FAQ e contacto") { Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFFB0D0DE)) }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -190,7 +201,6 @@ fun SettingsScreen(
 
 @Composable
 fun SectionTitle(text: String) { Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7AAFC8), modifier = Modifier.padding(bottom = 10.dp, start = 8.dp).fillMaxWidth()) }
-@Composable
-fun SettingsCard(content: @Composable ColumnScope.() -> Unit) { Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF00C2E0).copy(alpha = 0.14f), RoundedCornerShape(24.dp)), content = content) }
+
 @Composable
 fun AppSettingRow(icon: ImageVector, iconColor: Color, title: String, subtitle: String, modifier: Modifier = Modifier, trailingContent: @Composable () -> Unit) { Row(modifier = Modifier.fillMaxWidth().then(modifier).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { Box(modifier = Modifier.size(36.dp).background(iconColor.copy(alpha = 0.09f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = iconColor, modifier = Modifier.size(16.dp)) }; Spacer(modifier = Modifier.width(16.dp)); Column(modifier = Modifier.weight(1f)) { Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A5B93)); Text(subtitle, fontSize = 12.sp, color = Color(0xFF7AAFC8), modifier = Modifier.padding(top = 2.dp)) }; trailingContent() } }

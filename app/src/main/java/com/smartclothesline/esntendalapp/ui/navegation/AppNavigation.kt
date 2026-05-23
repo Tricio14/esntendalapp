@@ -1,12 +1,7 @@
 package com.smartclothesline.esntendalapp.ui.navigation
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -15,9 +10,10 @@ import com.smartclothesline.esntendalapp.ui.screens.*
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
-
     // Esta variável guarda o nome de quem fez login
     var usernameGlobal by remember { mutableStateOf("") }
+    var rackIdGlobal by remember { mutableStateOf<Int?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     NavHost(navController = navController, startDestination = "login") {
 
@@ -42,6 +38,13 @@ fun AppNavigation() {
         composable("dashboard") {
             DashboardScreen(
                 username = usernameGlobal,
+                initialRackId = rackIdGlobal, // <-- PASSA A MEMÓRIA PARA O DASHBOARD NÃO SE ESQUECER!
+                onActiveRackChanged = { newRackId ->
+                    rackIdGlobal = newRackId
+                },
+                onNavigateToPairing = {
+                    navController.navigate("pairing")
+                },
                 onNavigateToSettings = {
                     navController.navigate("settings") { popUpTo("dashboard") { inclusive = false } }
                 },
@@ -55,9 +58,22 @@ fun AppNavigation() {
             )
         }
 
+        composable("pairing") {
+            PairDeviceScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onPairingComplete = { _, _ ->
+                    // Quando acaba o processo do Bluetooth, volta ao Dashboard e força um refresh!
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable("history") {
             HistoryScreen(
                 username = usernameGlobal,
+                rackId = rackIdGlobal,
                 onNavigateToHome = {
                     navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = false } }
                 },
@@ -74,7 +90,6 @@ fun AppNavigation() {
                 onNavigateToHistory = {
                     navController.navigate("history") { popUpTo("dashboard") { inclusive = false } }
                 },
-                // ---> AQUI ESTÁ A LIGAÇÃO PARA O PERFIL <---
                 onNavigateToProfile = {
                     navController.navigate("profile")
                 },
@@ -89,7 +104,6 @@ fun AppNavigation() {
         }
 
         composable("device_settings/{deviceName}") { backStackEntry ->
-            // Apanha o nome codificado da rota e descodifica-o de volta ao normal
             val nomeSeguro = backStackEntry.arguments?.getString("deviceName") ?: "Estendal"
             val nomeReal = Uri.decode(nomeSeguro)
 
@@ -97,16 +111,61 @@ fun AppNavigation() {
                 currentDeviceName = nomeReal,
                 currentWifiName = "A tua Rede",
                 onNavigateBack = { navController.popBackStack() },
-                onNameChanged = { /* A fazer na próxima fase */ },
-                onDeviceRemoved = { /* A fazer na próxima fase */ },
-                onChangeWifi = { /* A fazer na próxima fase */ }
+
+                // MUDAR O NOME
+                onNameChanged = { novoNome ->
+                    val request = com.smartclothesline.esntendalapp.api.RenameDeviceRequest(
+                        nome_antigo = nomeReal,
+                        novo_nome = novoNome
+                    )
+                    com.smartclothesline.esntendalapp.api.RetrofitClient.instance.renameDevice(request)
+                        .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
+                            override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
+                                if (response.isSuccessful && response.body()?.ok == true) {
+                                    android.widget.Toast.makeText(context, "Nome atualizado com sucesso!", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    android.widget.Toast.makeText(context, "Erro ao atualizar nome na BD.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            override fun onFailure(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, t: Throwable) {
+                                android.widget.Toast.makeText(context, "Falha de ligação à internet.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        })
+                },
+
+                // REMOVER O ESTENDAL
+                onDeviceRemoved = {
+                    val request = com.smartclothesline.esntendalapp.api.RemoveDeviceRequest(
+                        nome_estendal = nomeReal
+                    )
+                    com.smartclothesline.esntendalapp.api.RetrofitClient.instance.removeDevice(request)
+                        .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
+                            override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
+                                if (response.isSuccessful && response.body()?.ok == true) {
+                                    android.widget.Toast.makeText(context, "Estendal removido!", android.widget.Toast.LENGTH_SHORT).show()
+                                    // Volta para o Dashboard para a lista atualizar!
+                                    navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
+                                } else {
+                                    android.widget.Toast.makeText(context, "Erro ao remover estendal.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            override fun onFailure(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, t: Throwable) {
+                                android.widget.Toast.makeText(context, "Falha de ligação à internet.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        })
+                },
+
+                // MUDAR WI-FI (Deixamos para futuro, como combinaste)
+                onChangeWifi = {
+                    android.widget.Toast.makeText(context, "Funcionalidade brevemente disponível.", android.widget.Toast.LENGTH_SHORT).show()
+                }
             )
         }
 
         composable("profile") {
             ProfileScreen(
-                username = usernameGlobal, // Passamos o email/user para ele ir buscar os dados
-                onNavigateBack = { navController.popBackStack() } // Botão para voltar para trás
+                username = usernameGlobal,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }

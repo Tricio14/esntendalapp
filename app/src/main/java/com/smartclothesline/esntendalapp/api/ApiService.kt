@@ -35,6 +35,7 @@ data class DashboardResponse(
     val ok: Boolean,
     val has_device: Boolean,
     val device_id: Int?,
+    val serial_number: String?,
     val username: String?,
     val email: String?,
     val device_name: String?,
@@ -65,6 +66,50 @@ data class UserProfileResponse(
     val phone_number: String?
 )
 
+data class UserProfileUpdateRequest(
+    val old_username: String,
+    val username: String,
+    val email: String,
+    val first_name: String,
+    val last_name: String,
+    val phone_number: String,
+    val password: String? // Pode ser null se não quiser mudar
+)
+
+data class GenericResponse(
+    val ok: Boolean,
+    val message: String?,
+    val error: String?
+)
+
+data class RenameDeviceRequest(
+    val nome_antigo: String,
+    val novo_nome: String
+)
+
+data class RemoveDeviceRequest(
+    val nome_estendal: String
+)
+
+// --- MODELOS DO HISTÓRICO ---
+data class HistoryResponse(
+    val ok: Boolean,
+    val has_device: Boolean,
+    val history: ChartData?,
+    val events: List<EventData>?
+)
+
+data class ChartData(
+    val temp: List<Float>,
+    val hum: List<Float>
+)
+data class EventData(
+    val time: String,
+    val type: String,
+    val desc: String,
+    val raw_type: String
+)
+
 // --- A TUA INTERFACE DE ROTAS ---
 interface ApiService {
     @POST("api/login/")
@@ -89,4 +134,18 @@ interface ApiService {
 
     @GET("api/user/profile/")
     fun getUserProfile(@Query("username") user: String): Call<UserProfileResponse>
+
+    @POST("api/user/profile/update/")
+    fun updateUserProfile(@Body request: UserProfileUpdateRequest): Call<GenericResponse>
+
+    @POST("api/device/rename/")
+    fun renameDevice(@Body request: RenameDeviceRequest): Call<GenericResponse>
+
+    @POST("api/device/remove/")
+    fun removeDevice(@Body request: RemoveDeviceRequest): Call<GenericResponse>
+
+    @GET("api/device/history/")
+    fun getDeviceHistory(
+        @Query("username") user: String,
+        @Query("rack_id") rackId: Int? = null): Call<HistoryResponse>
 }

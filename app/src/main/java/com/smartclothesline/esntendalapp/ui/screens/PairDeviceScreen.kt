@@ -1,5 +1,13 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
+
 package com.smartclothesline.esntendalapp.ui.screens
 
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -15,42 +23,83 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartclothesline.esntendalapp.bluetooth.Esp32BleManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class PairingStep { SEARCHING, FOUND, CONFIG, SUCCESS }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 fun PairDeviceScreen(
     onNavigateBack: () -> Unit,
-    onPairingComplete: (String, String) -> Unit // <-- Agora envia Duas Strings (Nome e Rede)
+    onPairingComplete: (String, String) -> Unit // Devolve Nome do Estendal e Wi-Fi
 ) {
+    val context = LocalContext.current
+    val bleManager = remember { Esp32BleManager(context) }
+
     var currentStep by remember { mutableStateOf(PairingStep.SEARCHING) }
+    var foundDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
+
     var finalDeviceName by remember { mutableStateOf("Estendal Varanda") }
-    var finalWifiName by remember { mutableStateOf("") } // <-- Guarda a rede temporariamente
-    val coroutineScope = rememberCoroutineScope()
+    var finalWifiName by remember { mutableStateOf("") }
 
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
     val colorBackground = Color(0xFFF2FBFF)
 
+    // ==========================================
+    // SISTEMA DE PERMISSÕES DO ANDROID
+    // ==========================================
+    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { perms ->
+        val allGranted = perms.values.all { it }
+        if (allGranted) {
+            // Se o utilizador deu permissão, arranca o radar do Bluetooth!
+            bleManager.scanForDevice(
+                onDeviceFound = { device ->
+                    foundDevice = device
+                    currentStep = PairingStep.FOUND // Encontrou! Muda de ecrã.
+                },
+                onScanFailed = {
+                    Toast.makeText(context, "Nenhum estendal encontrado. Tenta de novo.", Toast.LENGTH_LONG).show()
+                    onNavigateBack() // Volta para trás se falhar
+                }
+            )
+        } else {
+            Toast.makeText(context, "Permissões de Bluetooth negadas!", Toast.LENGTH_LONG).show()
+            onNavigateBack()
+        }
+    }
+
+    // Pede as permissões mal este ecrã abre
     LaunchedEffect(Unit) {
-        delay(3000)
-        currentStep = PairingStep.FOUND
+        permissionLauncher.launch(permissions)
+    }
+
+    // Limpa o Bluetooth quando saímos do ecrã
+    DisposableEffect(Unit) {
+        onDispose { bleManager.disconnect() }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Adicionar Estendal", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) } },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colorBackground)
             )
         },
@@ -59,32 +108,58 @@ fun PairDeviceScreen(
         AnimatedContent(
             targetState = currentStep,
             transitionSpec = { fadeIn(tween(500)) + slideInHorizontally { it } togetherWith fadeOut(tween(500)) + slideOutHorizontally { -it } },
-            modifier = Modifier.padding(innerPadding).fillMaxSize()
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            label = "PairingAnimation"
         ) { step ->
             when (step) {
                 PairingStep.SEARCHING -> SearchingView(colorPrimaryDark, colorCyan)
-                PairingStep.FOUND -> DeviceFoundView(colorPrimaryDark, colorCyan) { currentStep = PairingStep.CONFIG }
-                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nomeDigitado, wifiDigitado ->
-                    finalDeviceName = nomeDigitado
-                    finalWifiName = wifiDigitado // <-- Guarda a rede que digitaste
-                    coroutineScope.launch {
-                        delay(2000)
-                        currentStep = PairingStep.SUCCESS
+
+                PairingStep.FOUND -> DeviceFoundView(colorPrimaryDark, colorCyan, foundDevice?.name ?: "Estendal_ESP32") {
+                    // Quando clica em "Ligar", a App conecta-se ao ESP32 e avança para a Pass
+                    foundDevice?.let { device ->
+                        Toast.makeText(context, "A ligar ao estendal...", Toast.LENGTH_SHORT).show()
+                        bleManager.connectToDevice(
+                            device = device,
+                            onConnected = { currentStep = PairingStep.CONFIG },
+                            onFail = {
+                                Toast.makeText(context, "A ligação falhou. Estás perto?", Toast.LENGTH_LONG).show()
+                                currentStep = PairingStep.SEARCHING
+                            }
+                        )
                     }
                 }
+
+                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nomeDigitado, wifiDigitado, passwordDigitada ->
+                    finalDeviceName = nomeDigitado
+                    finalWifiName = wifiDigitado
+
+                    // Quando clica em Salvar, envia por Bluetooth a Pass e o Wifi
+                    bleManager.sendWifiCredentials(
+                        ssid = wifiDigitado,
+                        pass = passwordDigitada,
+                        onSuccess = { currentStep = PairingStep.SUCCESS },
+                        onFail = { Toast.makeText(context, "Erro a enviar dados ao estendal.", Toast.LENGTH_SHORT).show() }
+                    )
+                }
+
                 PairingStep.SUCCESS -> SuccessView(colorPrimaryDark, colorCyan) {
-                    onPairingComplete(finalDeviceName, finalWifiName) // <-- Envia Nome e Rede para o GPS!
+                    bleManager.disconnect() // Já enviámos, podemos largar o Bluetooth
+                    onPairingComplete(finalDeviceName, finalWifiName)
                 }
             }
         }
     }
 }
 
+// ==========================================
+// OS TEUS ECRÃS VISUAIS (IGUAIS AO ORIGINAL)
+// ==========================================
+
 @Composable
 fun SearchingView(colorPrimaryDark: Color, colorCyan: Color) {
     val infiniteTransition = rememberInfiniteTransition()
-    val pulseScale by infiniteTransition.animateFloat(initialValue = 1f, targetValue = 2.5f, animationSpec = infiniteRepeatable(tween(1500, easing = LinearOutSlowInEasing), RepeatMode.Restart))
-    val pulseAlpha by infiniteTransition.animateFloat(initialValue = 0.5f, targetValue = 0f, animationSpec = infiniteRepeatable(tween(1500, easing = LinearOutSlowInEasing), RepeatMode.Restart))
+    val pulseScale by infiniteTransition.animateFloat(initialValue = 1f, targetValue = 2.5f, animationSpec = infiniteRepeatable(tween(1500, easing = LinearOutSlowInEasing), RepeatMode.Restart), label = "")
+    val pulseAlpha by infiniteTransition.animateFloat(initialValue = 0.5f, targetValue = 0f, animationSpec = infiniteRepeatable(tween(1500, easing = LinearOutSlowInEasing), RepeatMode.Restart), label = "")
 
     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp)) {
@@ -98,7 +173,7 @@ fun SearchingView(colorPrimaryDark: Color, colorCyan: Color) {
 }
 
 @Composable
-fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, onNext: () -> Unit) {
+fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, deviceName: String, onNext: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(modifier = Modifier.size(100.dp).background(Color(0xFFE5FAFD), CircleShape).border(2.dp, colorCyan.copy(alpha = 0.3f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Checkroom, contentDescription = null, tint = colorCyan, modifier = Modifier.size(50.dp)) }
         Spacer(modifier = Modifier.height(32.dp))
@@ -108,8 +183,8 @@ fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, onNext: () -> Uni
             Icon(Icons.Rounded.BluetoothConnected, contentDescription = null, tint = colorCyan)
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("SmartClothesline_ESP32", fontWeight = FontWeight.Bold, color = colorPrimaryDark)
-                Text("Sinal Excelente", fontSize = 12.sp, color = Color(0xFF7AAFC8))
+                Text(deviceName, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
+                Text("Pronto a configurar", fontSize = 12.sp, color = Color(0xFF7AAFC8))
             }
         }
         Spacer(modifier = Modifier.height(40.dp))
@@ -118,7 +193,7 @@ fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, onNext: () -> Uni
 }
 
 @Composable
-fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: String, onSave: (String, String) -> Unit) {
+fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: String, onSave: (String, String, String) -> Unit) {
     var wifiName by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(initialName) }
@@ -139,7 +214,10 @@ fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: Strin
         OutlinedTextField(value = wifiPassword, onValueChange = { wifiPassword = it }, placeholder = { Text("Senha do Wi-Fi") }, visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFF94B8CC)) } }, modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
         Button(
-            onClick = { isSaving = true; onSave(deviceName, wifiName) }, // <-- Envia as duas variáveis agora
+            onClick = {
+                isSaving = true
+                onSave(deviceName, wifiName, wifiPassword)
+            },
             enabled = !isSaving && wifiName.isNotEmpty() && wifiPassword.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = colorPrimaryDark), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(56.dp).shadow(4.dp, RoundedCornerShape(16.dp))) {
             if (isSaving) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) else Text("Salvar e Ligar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -153,7 +231,7 @@ fun SuccessView(colorPrimaryDark: Color, colorCyan: Color, onComplete: () -> Uni
         Box(modifier = Modifier.size(120.dp).background(Color(0xFFE5FAFD), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colorCyan, modifier = Modifier.size(80.dp)) }
         Spacer(modifier = Modifier.height(32.dp))
         Text("Tudo Pronto!", fontSize = 26.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
-        Text("O teu Estendal Inteligente foi configurado e já está ligado à Internet.", fontSize = 15.sp, color = Color(0xFF7AAFC8), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 40.dp, start = 16.dp, end = 16.dp))
+        Text("O teu Estendal Inteligente recebeu os dados e vai ligar-se à Internet.", fontSize = 15.sp, color = Color(0xFF7AAFC8), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 40.dp, start = 16.dp, end = 16.dp))
         Button(onClick = onComplete, colors = ButtonDefaults.buttonColors(containerColor = colorCyan), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(56.dp).shadow(8.dp, RoundedCornerShape(16.dp), spotColor = colorCyan)) { Text("Ir para o Dashboard", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
     }
 }
