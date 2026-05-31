@@ -61,11 +61,37 @@ fun AppNavigation() {
         composable("pairing") {
             PairDeviceScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onPairingComplete = { _, _ ->
-                    // Quando acaba o processo do Bluetooth, volta ao Dashboard e força um refresh!
-                    navController.navigate("dashboard") {
-                        popUpTo("dashboard") { inclusive = true }
-                    }
+                onPairingComplete = { finalDeviceName, finalSerialNumber, finalPairingCode ->
+
+                    // 1. Prepara a encomenda para o Django
+                    val request = com.smartclothesline.esntendalapp.api.PairDeviceRequest(
+                        serial_number = finalSerialNumber,
+                        pairing_code = finalPairingCode,
+                        name = finalDeviceName
+                    )
+
+                    // 2. Envia para o servidor!
+                    com.smartclothesline.esntendalapp.api.RetrofitClient.instance.pairDevice(request)
+                        .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
+                            override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
+                                if (response.isSuccessful && response.body()?.ok == true) {
+                                    // SUCESSO ABSOLUTO! O Estendal agora é teu.
+                                    android.widget.Toast.makeText(context, "Estendal emparelhado com sucesso!", android.widget.Toast.LENGTH_SHORT).show()
+                                    navController.navigate("dashboard") {
+                                        popUpTo("dashboard") { inclusive = true }
+                                    }
+                                } else {
+                                    // Se erraste o código de emparelhamento
+                                    android.widget.Toast.makeText(context, "Erro: Código de emparelhamento errado ou estendal não encontrado.", android.widget.Toast.LENGTH_LONG).show()
+                                    navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
+                                }
+                            }
+
+                            override fun onFailure(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, t: Throwable) {
+                                android.widget.Toast.makeText(context, "Erro de rede ao ligar ao servidor.", android.widget.Toast.LENGTH_SHORT).show()
+                                navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
+                            }
+                        })
                 }
             )
         }

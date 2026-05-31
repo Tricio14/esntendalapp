@@ -4,7 +4,10 @@ import retrofit2.Call
 import retrofit2.http.*
 
 // --- MODELOS DE LOGIN E REGISTO ---
-data class LoginRequest(val username: String, val password: String)
+data class LoginRequest(
+    val username: String,
+    val password: String
+)
 
 // Devolvi o username e email para o teu LoginScreen.kt não dar erro!
 data class LoginResponse(
@@ -14,8 +17,18 @@ data class LoginResponse(
     val non_field_errors: List<String>?
 )
 
-data class RegisterRequest(val username: String, val email: String, val password1: String, val password2: String)
-data class RegisterResponse(val ok: Boolean, val message: String?, val token: String?, val errors: Map<String, String>?)
+data class RegisterRequest(
+    val username: String,
+    val email: String,
+    val password1: String,
+    val password2: String
+)
+data class RegisterResponse(
+    val ok: Boolean,
+    val message: String?,
+    val token: String?,
+    val errors: Map<String, String>?
+)
 
 // --- MODELO DO DASHBOARD NOVO (Para o DashboardScreen) ---
 data class MobileDashboardResponse(
@@ -24,11 +37,27 @@ data class MobileDashboardResponse(
     val lista_estendais: List<RackSummary>?
 )
 
-data class RackInfo(val id: Int, val nome: String, val estado: String, val serial: String)
-data class SensorInfo(val temperatura: String, val humidade: String, val chuva: Boolean, val data_leitura: String)
-data class RackSummary(val id: Int, val nome: String)
+data class RackInfo(
+    val id: Int,
+    val nome: String,
+    val estado: String,
+    val serial: String
+)
+data class SensorInfo(
+    val temperatura: String,
+    val humidade: String,
+    val chuva: Boolean,
+    val data_leitura: String
+)
+data class RackSummary(
+    val id: Int,
+    val nome: String
+)
 
-data class EstendalResumo(val id: Int, val nome: String)
+data class EstendalResumo(
+    val id: Int,
+    val nome: String
+)
 
 // --- MODELOS ANTIGOS (Atualizados para suportar múltiplos estendais!) ---
 data class DashboardResponse(
@@ -74,6 +103,13 @@ data class UserProfileUpdateRequest(
     val last_name: String,
     val phone_number: String,
     val password: String? // Pode ser null se não quiser mudar
+)
+
+data class PairDeviceRequest(
+    val serial_number: String,
+    val pairing_code: String,
+    val name: String,
+    val location: String = "Casa" // Mandamos um valor por defeito
 )
 
 data class GenericResponse(
@@ -148,4 +184,7 @@ interface ApiService {
     fun getDeviceHistory(
         @Query("username") user: String,
         @Query("rack_id") rackId: Int? = null): Call<HistoryResponse>
+
+    @POST("api/pair/")
+    fun pairDevice(@Body request: PairDeviceRequest): Call<GenericResponse>
 }

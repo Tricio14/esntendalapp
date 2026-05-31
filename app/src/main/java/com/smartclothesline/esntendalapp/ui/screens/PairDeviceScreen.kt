@@ -39,7 +39,8 @@ enum class PairingStep { SEARCHING, FOUND, CONFIG, SUCCESS }
 @Composable
 fun PairDeviceScreen(
     onNavigateBack: () -> Unit,
-    onPairingComplete: (String, String) -> Unit // Devolve Nome do Estendal e Wi-Fi
+    // Alterado: Agora devolve Nome, Serial Number e Pairing Code para fazer o POST no Django
+    onPairingComplete: (String, String, String) -> Unit
 ) {
     val context = LocalContext.current
     val bleManager = remember { Esp32BleManager(context) }
@@ -47,8 +48,10 @@ fun PairDeviceScreen(
     var currentStep by remember { mutableStateOf(PairingStep.SEARCHING) }
     var foundDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
 
+    // Variáveis que vão viajar para o Django
     var finalDeviceName by remember { mutableStateOf("Estendal Varanda") }
-    var finalWifiName by remember { mutableStateOf("") }
+    var finalSerialNumber by remember { mutableStateOf("") }
+    var finalPairingCode by remember { mutableStateOf("") }
 
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorCyan = Color(0xFF00C2E0)
@@ -129,22 +132,24 @@ fun PairDeviceScreen(
                     }
                 }
 
-                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nomeDigitado, wifiDigitado, passwordDigitada ->
-                    finalDeviceName = nomeDigitado
-                    finalWifiName = wifiDigitado
+                PairingStep.CONFIG -> ConfigWifiView(colorPrimaryDark, colorCyan, finalDeviceName) { nome, wifi, pass, serial, paircode ->
+                    finalDeviceName = nome
+                    finalSerialNumber = serial
+                    finalPairingCode = paircode
 
-                    // Quando clica em Salvar, envia por Bluetooth a Pass e o Wifi
+                    // 1º Envia a net para o ESP32 por Bluetooth
                     bleManager.sendWifiCredentials(
-                        ssid = wifiDigitado,
-                        pass = passwordDigitada,
+                        ssid = wifi,
+                        pass = pass,
                         onSuccess = { currentStep = PairingStep.SUCCESS },
                         onFail = { Toast.makeText(context, "Erro a enviar dados ao estendal.", Toast.LENGTH_SHORT).show() }
                     )
                 }
 
                 PairingStep.SUCCESS -> SuccessView(colorPrimaryDark, colorCyan) {
-                    bleManager.disconnect() // Já enviámos, podemos largar o Bluetooth
-                    onPairingComplete(finalDeviceName, finalWifiName)
+                    bleManager.disconnect()
+                    // 2º Passa a bola para a frente para a App avisar o Django!
+                    onPairingComplete(finalDeviceName, finalSerialNumber, finalPairingCode)
                 }
             }
         }
@@ -193,34 +198,53 @@ fun DeviceFoundView(colorPrimaryDark: Color, colorCyan: Color, deviceName: Strin
 }
 
 @Composable
-fun ConfigWifiView(colorPrimaryDark: Color, colorCyan: Color, initialName: String, onSave: (String, String, String) -> Unit) {
+fun ConfigWifiView(
+    colorPrimaryDark: Color,
+    colorCyan: Color,
+    initialName: String,
+    onSave: (String, String, String, String, String) -> Unit // Agora recebe 5 coisas!
+) {
+    var deviceName by remember { mutableStateOf(initialName) }
+    var serialNumber by remember { mutableStateOf("") }
+    var pairingCode by remember { mutableStateOf("") }
     var wifiName by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(initialName) }
+
     var showPassword by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState())) {
-        Text("Configurar Wi-Fi", fontSize = 24.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
-        Text("Liga o estendal à tua rede de casa para o controlares de qualquer lugar.", fontSize = 14.sp, color = Color(0xFF7AAFC8), modifier = Modifier.padding(top = 8.dp, bottom = 32.dp))
+        Text("Configurar Estendal", fontSize = 24.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
+        Text("Liga o estendal à internet e regista-o na tua conta.", fontSize = 14.sp, color = Color(0xFF7AAFC8), modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
 
+        // DADOS DO ESTENDAL (Para o Django)
         Text("NOME DO DISPOSITIVO", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(value = deviceName, onValueChange = { deviceName = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
+        OutlinedTextField(value = deviceName, onValueChange = { deviceName = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
+        Text("NÚMERO DE SÉRIE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
+        OutlinedTextField(value = serialNumber, onValueChange = { serialNumber = it }, placeholder = { Text("Ex: SCL-1234") }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
+
+        Text("CÓDIGO DE EMPARELHAMENTO", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
+        OutlinedTextField(value = pairingCode, onValueChange = { pairingCode = it }, placeholder = { Text("Ex: 1234") }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
+
+        Divider(color = Color(0xFFE2E8F0), thickness = 1.dp, modifier = Modifier.padding(bottom = 24.dp))
+
+        // DADOS DA INTERNET (Para o ESP32)
         Text("REDE WI-FI (2.4GHz)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
         OutlinedTextField(value = wifiName, onValueChange = { wifiName = it }, placeholder = { Text("Ex: MEO-12345") }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
         Text("PALAVRA-PASSE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94B8CC), modifier = Modifier.padding(bottom = 8.dp))
-        OutlinedTextField(value = wifiPassword, onValueChange = { wifiPassword = it }, placeholder = { Text("Senha do Wi-Fi") }, visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFF94B8CC)) } }, modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
+        OutlinedTextField(value = wifiPassword, onValueChange = { wifiPassword = it }, placeholder = { Text("Senha do Wi-Fi") }, visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFF94B8CC)) } }, modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFE2E8F0), focusedBorderColor = colorCyan))
 
         Button(
             onClick = {
                 isSaving = true
-                onSave(deviceName, wifiName, wifiPassword)
+                onSave(deviceName, wifiName, wifiPassword, serialNumber, pairingCode)
             },
-            enabled = !isSaving && wifiName.isNotEmpty() && wifiPassword.isNotEmpty(),
+            // Só deixa clicar se TUDO estiver preenchido
+            enabled = !isSaving && wifiName.isNotEmpty() && wifiPassword.isNotEmpty() && serialNumber.isNotEmpty() && pairingCode.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = colorPrimaryDark), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(56.dp).shadow(4.dp, RoundedCornerShape(16.dp))) {
-            if (isSaving) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) else Text("Salvar e Ligar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            if (isSaving) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) else Text("Registar e Ligar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
