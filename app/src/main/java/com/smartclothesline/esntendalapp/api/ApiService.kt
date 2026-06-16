@@ -120,7 +120,8 @@ data class PairDeviceRequest(
     val serial_number: String,
     val pairing_code: String,
     val name: String,
-    val location: String = "Casa"
+    val location: String = "Casa",
+    val username: String
 )
 
 data class GenericResponse(

@@ -38,6 +38,7 @@ import retrofit2.Response
 
 @Composable
 fun PairDeviceScreen(
+    username: String,
     onNavigateBack: () -> Unit,
     onPairingSuccess: () -> Unit
 ) {
@@ -122,7 +123,8 @@ fun PairDeviceScreen(
             serial_number = serialNumber,
             pairing_code = pairingCode,
             name = deviceName,
-            location = location
+            location = location,
+            username = username
         )
 
         RetrofitClient.instance.pairDevice(request).enqueue(object : Callback<GenericResponse> {

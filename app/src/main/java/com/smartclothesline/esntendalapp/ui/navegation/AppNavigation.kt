@@ -61,10 +61,9 @@ fun AppNavigation() {
         // === ROTA DO PAIRING ATUALIZADA E LIMPA ===
         composable("pairing") {
             PairDeviceScreen(
+                username = usernameGlobal,
                 onNavigateBack = { navController.popBackStack() },
                 onPairingSuccess = {
-                    // O ecrã já faz o pedido ao servidor sozinho.
-                    // Aqui apenas redirecionamos de volta para o Dashboard com a lista fresca!
                     navController.navigate("dashboard") {
                         popUpTo("dashboard") { inclusive = true }
                     }

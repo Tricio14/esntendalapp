@@ -186,10 +186,22 @@ fun DashboardScreen(
                             return@ControlSection
                         }
                         isToggling = true
-                        val actionCommand = if (open) "extended" else "retracted"
+
+                        // O SERVIDOR ESPERA "open" ou "close"!
+                        val actionCommand = if (open) "open" else "close"
+
                         RetrofitClient.instance.controlDevice(ControlRequest(serial_number = serialNumber, action = actionCommand, hash = "12345")).enqueue(object : Callback<ControlResponse> {
-                            override fun onResponse(call: Call<ControlResponse>, response: Response<ControlResponse>) { isToggling = false; if (response.isSuccessful && response.body()?.ok == true) isEstendalOpen = open }
-                            override fun onFailure(call: Call<ControlResponse>, t: Throwable) { isToggling = false }
+                            override fun onResponse(call: Call<ControlResponse>, response: Response<ControlResponse>) {
+                                isToggling = false
+                                if (response.isSuccessful && response.body()?.ok == true) {
+                                    isEstendalOpen = open
+                                } else {
+                                    Toast.makeText(context, "Erro do Servidor", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            override fun onFailure(call: Call<ControlResponse>, t: Throwable) {
+                                isToggling = false
+                            }
                         })
                     }
 
