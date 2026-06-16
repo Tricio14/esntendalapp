@@ -68,8 +68,9 @@ fun HistoryScreen(
                     val data = response.body()!!
                     hasDevice = data.has_device
                     if (data.sensors != null) {
-                        currentTempText = data.sensors["temp"] ?: "--°C"
-                        currentHumidText = data.sensors["hum"] ?: "--%"
+                        // ERRO DA IMAGEM 2 CORRIGIDO AQUI: Lemos do .sensors em vez do .history
+                        currentTempText = data.sensors.temp ?: "--°C"
+                        currentHumidText = data.sensors.hum ?: "--%"
                     }
                 }
             }

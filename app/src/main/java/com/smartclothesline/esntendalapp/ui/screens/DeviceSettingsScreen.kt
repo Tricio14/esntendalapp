@@ -17,23 +17,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartclothesline.esntendalapp.api.GenericResponse
+import com.smartclothesline.esntendalapp.api.RemoveDeviceRequest
+import com.smartclothesline.esntendalapp.api.RetrofitClient
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 @Composable
 fun DeviceSettingsScreen(
     currentDeviceName: String,
-    currentWifiName: String, // Mantemos aqui para não dar erro no AppNavigation
+    currentWifiName: String,
     onNavigateBack: () -> Unit,
     onNameChanged: (String) -> Unit,
     onDeviceRemoved: () -> Unit,
-    onChangeWifi: () -> Unit // Mantemos aqui para não dar erro no AppNavigation
+    onChangeWifi: () -> Unit
 ) {
     val colorPrimaryDark = Color(0xFF1A5B93)
     val colorBackground = Color(0xFFF2FBFF)
@@ -83,39 +87,35 @@ fun DeviceSettingsScreen(
                         subtitle = displayName,
                         onClick = { tempName = displayName; showRenameDialog = true }
                     )
-                    HorizontalDivider(color = Color(0xFFF0F5F9))
-                    SettingsRow(icon = Icons.Rounded.BatteryFull, iconColor = Color(0xFF4CAF50), title = "Nível de Bateria", subtitle = "87% (Bom estado)")
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // A SECÇÃO DE REDE WI-FI FOI REMOVIDA DAQUI!
-
             // --- ZONA DE PERIGO ---
             Text("ZONA DE PERIGO", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = colorDanger.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 8.dp, start = 8.dp))
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF5F5)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), modifier = Modifier.fillMaxWidth().border(1.dp, colorDanger.copy(alpha = 0.2f), RoundedCornerShape(20.dp))) {
                 Column {
-                    // O BOTÃO DE REINICIAR ESTENDAL TAMBÉM FOI À VIDA!
-
                     SettingsRow(icon = Icons.Rounded.DeleteOutline, iconColor = colorDanger, title = "Remover Dispositivo", subtitle = "Apaga o estendal da tua conta", textColor = colorDanger, onClick = { showRemoveDialog = true })
                 }
             }
         }
     }
 
-    // POP-UPS
+    // === POP-UP DE ALTERAR NOME (O QUE FALTAVA) ===
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = Color.White,
-            title = { Text("Mudar Nome", fontWeight = FontWeight.Bold, color = colorPrimaryDark) },
+            icon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = colorPrimaryDark, modifier = Modifier.size(32.dp)) },
+            title = { Text("Alterar Nome", fontWeight = FontWeight.Bold, color = colorPrimaryDark) },
             text = {
                 OutlinedTextField(
                     value = tempName,
                     onValueChange = { tempName = it },
+                    label = { Text("Novo Nome") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF00C2E0))
                 )
             },
@@ -123,14 +123,12 @@ fun DeviceSettingsScreen(
                 Button(
                     onClick = {
                         displayName = tempName
-                        onNameChanged(tempName)
+                        onNameChanged(tempName) // Avisa a navegação que o nome mudou
                         showRenameDialog = false
-                        Toast.makeText(context, "A guardar nome...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Nome atualizado!", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C2E0))
-                ) {
-                    Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+                ) { Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) { Text("Cancelar", color = Color(0xFF7AAFC8)) }
@@ -138,8 +136,38 @@ fun DeviceSettingsScreen(
         )
     }
 
+    // === POP-UP DE REMOVER (JÁ EXISTIA) ===
     if (showRemoveDialog) {
-        AlertDialog(onDismissRequest = { showRemoveDialog = false }, containerColor = Color.White, icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = colorDanger, modifier = Modifier.size(32.dp)) }, title = { Text("Remover Estendal?", fontWeight = FontWeight.Bold, color = colorDanger) }, text = { Text("Tens a certeza que queres remover '${displayName}'? Vais deixar de ter acesso aos sensores e controlo.", color = Color(0xFF1A5B93)) }, confirmButton = { Button(onClick = { showRemoveDialog = false; onDeviceRemoved() }, colors = ButtonDefaults.buttonColors(containerColor = colorDanger)) { Text("Sim, Remover", color = Color.White, fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton(onClick = { showRemoveDialog = false }) { Text("Cancelar", color = Color(0xFF7AAFC8)) } })
+        AlertDialog(
+            onDismissRequest = { showRemoveDialog = false },
+            containerColor = Color.White,
+            icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = colorDanger, modifier = Modifier.size(32.dp)) },
+            title = { Text("Remover Estendal?", fontWeight = FontWeight.Bold, color = colorDanger) },
+            text = { Text("Tens a certeza que queres remover '${displayName}'? Vais deixar de ter acesso aos sensores e controlo.", color = Color(0xFF1A5B93)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        RetrofitClient.instance.removeDevice(RemoveDeviceRequest(nome_estendal = displayName))
+                            .enqueue(object : Callback<GenericResponse> {
+                                override fun onResponse(call: Call<GenericResponse>, response: Response<GenericResponse>) {
+                                    if (response.isSuccessful && response.body()?.ok == true) {
+                                        Toast.makeText(context, "Estendal removido com sucesso!", Toast.LENGTH_SHORT).show()
+                                        showRemoveDialog = false
+                                        onDeviceRemoved()
+                                    } else {
+                                        Toast.makeText(context, "Erro ao remover: ${response.body()?.error}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                                override fun onFailure(call: Call<GenericResponse>, t: Throwable) {
+                                    Toast.makeText(context, "Falha de ligação ao servidor.", Toast.LENGTH_SHORT).show()
+                                }
+                            })
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colorDanger)
+                ) { Text("Sim, Remover", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { showRemoveDialog = false }) { Text("Cancelar", color = Color(0xFF7AAFC8)) } }
+        )
     }
 }
 

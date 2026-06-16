@@ -58,40 +58,16 @@ fun AppNavigation() {
             )
         }
 
+        // === ROTA DO PAIRING ATUALIZADA E LIMPA ===
         composable("pairing") {
             PairDeviceScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onPairingComplete = { finalDeviceName, finalSerialNumber, finalPairingCode ->
-
-                    // 1. Prepara a encomenda para o Django
-                    val request = com.smartclothesline.esntendalapp.api.PairDeviceRequest(
-                        serial_number = finalSerialNumber,
-                        pairing_code = finalPairingCode,
-                        name = finalDeviceName
-                    )
-
-                    // 2. Envia para o servidor!
-                    com.smartclothesline.esntendalapp.api.RetrofitClient.instance.pairDevice(request)
-                        .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
-                            override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
-                                if (response.isSuccessful && response.body()?.ok == true) {
-                                    // SUCESSO ABSOLUTO! O Estendal agora é teu.
-                                    android.widget.Toast.makeText(context, "Estendal emparelhado com sucesso!", android.widget.Toast.LENGTH_SHORT).show()
-                                    navController.navigate("dashboard") {
-                                        popUpTo("dashboard") { inclusive = true }
-                                    }
-                                } else {
-                                    // Se erraste o código de emparelhamento
-                                    android.widget.Toast.makeText(context, "Erro: Código de emparelhamento errado ou estendal não encontrado.", android.widget.Toast.LENGTH_LONG).show()
-                                    navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
-                                }
-                            }
-
-                            override fun onFailure(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, t: Throwable) {
-                                android.widget.Toast.makeText(context, "Erro de rede ao ligar ao servidor.", android.widget.Toast.LENGTH_SHORT).show()
-                                navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
-                            }
-                        })
+                onPairingSuccess = {
+                    // O ecrã já faz o pedido ao servidor sozinho.
+                    // Aqui apenas redirecionamos de volta para o Dashboard com a lista fresca!
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
                 }
             )
         }
@@ -148,7 +124,7 @@ fun AppNavigation() {
                         .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
                             override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
                                 if (response.isSuccessful && response.body()?.ok == true) {
-                                    android.widget.Toast.makeText(context, "Nome atualizado com sucesso!", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, "Nome updated com sucesso!", android.widget.Toast.LENGTH_SHORT).show()
                                 } else {
                                     android.widget.Toast.makeText(context, "Erro ao atualizar nome na BD.", android.widget.Toast.LENGTH_SHORT).show()
                                 }
@@ -161,24 +137,9 @@ fun AppNavigation() {
 
                 // REMOVER O ESTENDAL
                 onDeviceRemoved = {
-                    val request = com.smartclothesline.esntendalapp.api.RemoveDeviceRequest(
-                        nome_estendal = nomeReal
-                    )
-                    com.smartclothesline.esntendalapp.api.RetrofitClient.instance.removeDevice(request)
-                        .enqueue(object : retrofit2.Callback<com.smartclothesline.esntendalapp.api.GenericResponse> {
-                            override fun onResponse(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, response: retrofit2.Response<com.smartclothesline.esntendalapp.api.GenericResponse>) {
-                                if (response.isSuccessful && response.body()?.ok == true) {
-                                    android.widget.Toast.makeText(context, "Estendal removido!", android.widget.Toast.LENGTH_SHORT).show()
-                                    // Volta para o Dashboard para a lista atualizar!
-                                    navController.navigate("dashboard") { popUpTo("dashboard") { inclusive = true } }
-                                } else {
-                                    android.widget.Toast.makeText(context, "Erro ao remover estendal.", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            override fun onFailure(call: retrofit2.Call<com.smartclothesline.esntendalapp.api.GenericResponse>, t: Throwable) {
-                                android.widget.Toast.makeText(context, "Falha de ligação à internet.", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        })
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
                 },
 
                 // MUDAR WI-FI (Deixamos para futuro, como combinaste)

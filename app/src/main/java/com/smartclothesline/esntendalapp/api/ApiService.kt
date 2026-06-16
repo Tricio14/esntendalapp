@@ -9,7 +9,6 @@ data class LoginRequest(
     val password: String
 )
 
-// Devolvi o username e email para o teu LoginScreen.kt não dar erro!
 data class LoginResponse(
     val token: String?,
     val username: String?,
@@ -59,7 +58,18 @@ data class EstendalResumo(
     val nome: String
 )
 
-// --- MODELOS ANTIGOS (Atualizados para suportar múltiplos estendais!) ---
+// === NOVA CLASSE DE SENSORES ===
+data class SensorsData(
+    val temp: String?,
+    val hum: String?,
+    val rain: String?,
+    val light: String?,
+    val secagem: String?,
+    val altitude: String?,
+    val pressao: String?
+)
+
+// --- MODELOS ANTIGOS (Atualizados) ---
 data class DashboardResponse(
     val ok: Boolean,
     val has_device: Boolean,
@@ -70,7 +80,8 @@ data class DashboardResponse(
     val device_name: String?,
     val is_open: Boolean,
     val lista_estendais: List<EstendalResumo>?,
-    val sensors: Map<String, String>?
+    val sensors: SensorsData?, // <-- Substituímos o Map pela nossa nova classe SensorsData!
+    val location: String?
 )
 
 // --- MODELOS DE CONTROLO HTTP ---
@@ -102,14 +113,14 @@ data class UserProfileUpdateRequest(
     val first_name: String,
     val last_name: String,
     val phone_number: String,
-    val password: String? // Pode ser null se não quiser mudar
+    val password: String?
 )
 
 data class PairDeviceRequest(
     val serial_number: String,
     val pairing_code: String,
     val name: String,
-    val location: String = "Casa" // Mandamos um valor por defeito
+    val location: String = "Casa"
 )
 
 data class GenericResponse(
@@ -139,6 +150,7 @@ data class ChartData(
     val temp: List<Float>,
     val hum: List<Float>
 )
+
 data class EventData(
     val time: String,
     val type: String,
@@ -154,15 +166,13 @@ interface ApiService {
     @POST("api/registar/")
     fun register(@Body request: RegisterRequest): Call<RegisterResponse>
 
-    // O Endpoint Novo!
     @GET("api/mobile/dashboard/")
     fun getMobileDashboard(@Query("id") rackId: Int? = null): Call<MobileDashboardResponse>
 
-    // O Endpoint Antigo (AGORA COM rack_id OPCIONAL!)
     @GET("api/device/state/")
     fun getDeviceState(
         @Query("username") user: String,
-        @Query("rack_id") rackId: Int? = null // <--- Se mandarmos o ID, o Django devolve esse estendal!
+        @Query("rack_id") rackId: Int? = null
     ): Call<DashboardResponse>
 
     @POST("api/control/")
