@@ -120,25 +120,40 @@ class Esp32BleManager(private val context: Context) {
     }
 
     fun sendWifiCredentials(ssid: String, pass: String, onSuccess: () -> Unit, onFail: (String) -> Unit) {
-        val gatt = bluetoothGatt ?: return onFail("Falha: Bluetooth desligado.")
-        val service = gatt.getService(SERVICE_UUID) ?: return onFail("Falha: Serviço não encontrado.")
-        val characteristic = service.getCharacteristic(CHAR_UUID) ?: return onFail("Falha: Característica não encontrada.")
-
-        // Guardamos as funções para as usar mais tarde quando o ESP32 responder
-        this.wifiSuccessCallback = onSuccess
-        this.wifiFailCallback = onFail
-
         val message = "$ssid:$pass"
-        characteristic.value = message.toByteArray(Charsets.UTF_8)
 
-        val success = gatt.writeCharacteristic(characteristic)
-        if (!success) {
-            onFail("Falha ao enviar os dados para o estendal.")
-            clearCallbacks()
+        // Vai buscar o serviço e a característica (garante que os UUIDs batem certo com os do ESP32)
+        val service = bluetoothGatt?.getService(java.util.UUID.fromString("4fafc201-1fb5-459e-8fcc-c5c9c331914b"))
+        val characteristic = service?.getCharacteristic(java.util.UUID.fromString("beb5483e-36e1-4688-b7f5-ea07361b26a8"))
+
+        if (characteristic == null) {
+            onFail("Característica de Bluetooth não encontrada no estendal.")
+            return
         }
-        // Repara que não chamamos o "onSuccess" aqui!
-        // A App fica simplesmente à espera que o "onCharacteristicChanged" seja ativado.
+
+        // Escreve os dados (suporta Androids novos e antigos)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val status = bluetoothGatt?.writeCharacteristic(
+                characteristic,
+                message.toByteArray(),
+                android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            )
+            if (status == android.bluetooth.BluetoothStatusCodes.SUCCESS) {
+                onSuccess() // <--- A MAGIA ESTÁ AQUI! É ISTO QUE DIZ À APP PARA AVANÇAR
+            } else {
+                onFail("Erro ao comunicar com o hardware.")
+            }
+        } else {
+            characteristic.value = message.toByteArray()
+            val success = bluetoothGatt?.writeCharacteristic(characteristic)
+            if (success == true) {
+                onSuccess() // <--- A MAGIA ESTÁ AQUI (Para Androids mais antigos)
+            } else {
+                onFail("Erro ao comunicar com o hardware.")
+            }
+        }
     }
+
 
     private fun clearCallbacks() {
         wifiSuccessCallback = null

@@ -176,7 +176,7 @@ interface ApiService {
         @Query("rack_id") rackId: Int? = null
     ): Call<DashboardResponse>
 
-    @POST("api/control/")
+    @POST("api/device/mobile-control/") // ou a rota que definiste
     fun controlDevice(@Body request: ControlRequest): Call<ControlResponse>
 
     @GET("api/user/profile/")

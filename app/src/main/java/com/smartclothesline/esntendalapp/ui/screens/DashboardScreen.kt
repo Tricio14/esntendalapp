@@ -196,7 +196,14 @@ fun DashboardScreen(
                                 if (response.isSuccessful && response.body()?.ok == true) {
                                     isEstendalOpen = open
                                 } else {
-                                    Toast.makeText(context, "Erro do Servidor", Toast.LENGTH_SHORT).show()
+                                    // Tenta extrair a mensagem de erro que o Django enviou a reclamar
+                                    val erroReal = try {
+                                        response.errorBody()?.string() ?: "Erro Desconhecido"
+                                    } catch (e: Exception) {
+                                        "Erro ao ler resposta"
+                                    }
+
+                                    Toast.makeText(context, "Atenção: $erroReal", Toast.LENGTH_LONG).show()
                                 }
                             }
                             override fun onFailure(call: Call<ControlResponse>, t: Throwable) {
