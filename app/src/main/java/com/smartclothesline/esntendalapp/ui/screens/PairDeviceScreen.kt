@@ -271,37 +271,38 @@ fun PairDeviceScreen(
 
                 Button(
                     onClick = {
-                        if (wifiSsid.isBlank() || wifiPassword.isBlank()) {
-                            Toast.makeText(context, "Por favor, preenche o SSID e a Password do Wi-Fi.", Toast.LENGTH_LONG).show()
+                        // 1. Validação básica
+                        if (wifiSsid.isBlank() || wifiPassword.isBlank() || serialNumber.isBlank()) {
+                            Toast.makeText(context, "Preenche o Serial Number, SSID e Password.", Toast.LENGTH_LONG).show()
                             return@Button
                         }
 
                         isSaving = true
-                        pairingStatus = "A ligar ao estendal..."
+                        pairingStatus = "A enviar dados para o estendal..."
 
+                        // 2. Ligar e enviar as credenciais por BLE
                         bleManager.connectToDevice(
                             device = bleDevice!!,
                             onConnected = {
-                                pairingStatus = "A testar ligação Wi-Fi..."
+
                                 bleManager.sendWifiCredentials(
                                     ssid = wifiSsid,
                                     pass = wifiPassword,
-                                    // SÓ AVANÇA PARA O DJANGO SE O ESTENDAL RESPONDER "WIFI_OK"
                                     onSuccess = {
+                                        // 3. ASSIM QUE ENVIA, DISPARA LOGO PARA O DJANGO!
                                         pairingStatus = "A registar no servidor..."
                                         sendToDjangoApi()
                                     },
-                                    // SE O ESTENDAL RESPONDER "WIFI_FAIL", PARA TUDO!
                                     onFail = { errorMessage ->
                                         isSaving = false
                                         bleManager.disconnect()
-                                        Toast.makeText(context, errorMessage, Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, "Erro a enviar Bluetooth: $errorMessage", Toast.LENGTH_LONG).show()
                                     }
                                 )
                             },
                             onFail = {
                                 isSaving = false
-                                Toast.makeText(context, "Falha de ligação Bluetooth. Estendal longe?", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Falha de ligação Bluetooth.", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
