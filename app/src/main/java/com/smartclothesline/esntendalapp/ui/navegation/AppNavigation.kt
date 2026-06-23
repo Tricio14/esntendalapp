@@ -66,7 +66,9 @@ fun AppNavigation() {
                 onPairingSuccess = {
                     navController.navigate("dashboard") {
                         popUpTo("dashboard") { inclusive = true }
+
                     }
+
                 }
             )
         }
@@ -109,6 +111,7 @@ fun AppNavigation() {
             val nomeReal = Uri.decode(nomeSeguro)
 
             DeviceSettingsScreen(
+                currentUser = usernameGlobal,
                 currentDeviceName = nomeReal,
                 currentWifiName = "A tua Rede",
                 onNavigateBack = { navController.popBackStack() },
@@ -144,7 +147,24 @@ fun AppNavigation() {
                 // MUDAR WI-FI (Deixamos para futuro, como combinaste)
                 onChangeWifi = {
                     android.widget.Toast.makeText(context, "Funcionalidade brevemente disponível.", android.widget.Toast.LENGTH_SHORT).show()
+                },
+
+                // === LIGAÇÃO AO ECRÃ DE MEMBROS ===
+                onNavigateToSharedMembers = { nomeDoEstendal ->
+                    val nomeSeguroParaRota = Uri.encode(nomeDoEstendal)
+                    navController.navigate("shared_members/$nomeSeguroParaRota")
                 }
+            )
+        }
+
+        // === NOVA ROTA DOS CONVIDADOS ===
+        composable("shared_members/{deviceName}") { backStackEntry ->
+            val nomeSeguro = backStackEntry.arguments?.getString("deviceName") ?: "Estendal"
+            val nomeReal = Uri.decode(nomeSeguro)
+
+            SharedMembersScreen(
+                deviceName = nomeReal,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

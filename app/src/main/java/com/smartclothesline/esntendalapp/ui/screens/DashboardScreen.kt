@@ -190,7 +190,7 @@ fun DashboardScreen(
                         // O SERVIDOR ESPERA "open" ou "close"!
                         val actionCommand = if (open) "open" else "close"
 
-                        RetrofitClient.instance.controlDevice(ControlRequest(serial_number = serialNumber, action = actionCommand, hash = "12345")).enqueue(object : Callback<ControlResponse> {
+                        RetrofitClient.instance.controlDevice(ControlRequest(serial_number = serialNumber, action = actionCommand)).enqueue(object : Callback<ControlResponse> {
                             override fun onResponse(call: Call<ControlResponse>, response: Response<ControlResponse>) {
                                 isToggling = false
                                 if (response.isSuccessful && response.body()?.ok == true) {

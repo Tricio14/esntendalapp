@@ -84,11 +84,11 @@ data class DashboardResponse(
     val location: String?
 )
 
-// --- MODELOS DE CONTROLO HTTP ---
 data class ControlRequest(
     val serial_number: String,
     val action: String,
-    val hash: String
+    val fabric_type: String = "misto",
+    val item_count: Int = 1
 )
 
 data class ControlResponse(
@@ -159,6 +159,29 @@ data class EventData(
     val raw_type: String
 )
 
+data class InviteRequest(
+    val nome_estendal: String,
+    val email: String
+)
+
+data class GuestUser(
+    val id: Int,
+    val username: String,
+    val email: String,
+    val role: String // "owner" ou "member"
+)
+
+data class GetGuestsResponse(
+    val ok: Boolean,
+    val guests: List<GuestUser>?,
+    val error: String?
+)
+
+data class RemoveGuestRequest(
+    val nome_estendal: String,
+    val user_id: Int
+)
+
 // --- A TUA INTERFACE DE ROTAS ---
 interface ApiService {
     @POST("api/login/")
@@ -176,7 +199,7 @@ interface ApiService {
         @Query("rack_id") rackId: Int? = null
     ): Call<DashboardResponse>
 
-    @POST("api/device/mobile-control/") // ou a rota que definiste
+    @POST("api/device/mobile-control/")
     fun controlDevice(@Body request: ControlRequest): Call<ControlResponse>
 
     @GET("api/user/profile/")
@@ -198,4 +221,15 @@ interface ApiService {
 
     @POST("api/pair/")
     fun pairDevice(@Body request: PairDeviceRequest): Call<GenericResponse>
+
+    @POST("api/device/invite/")
+    fun inviteGuest(@Body request: InviteRequest): Call<GenericResponse>
+
+    @GET("api/device/guests/")
+    fun getGuests(@Query("nome_estendal") nome_estendal: String): Call<GetGuestsResponse>
+
+    @POST("api/device/remove_guest/")
+    fun removeGuest(@Body request: RemoveGuestRequest): Call<GenericResponse>
+    @POST("api/device/leave/")
+    fun leaveRack(@Body request: RemoveDeviceRequest): Call<GenericResponse>
 }
