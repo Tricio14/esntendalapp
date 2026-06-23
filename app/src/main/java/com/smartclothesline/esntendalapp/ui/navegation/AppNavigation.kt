@@ -38,7 +38,7 @@ fun AppNavigation() {
         composable("dashboard") {
             DashboardScreen(
                 username = usernameGlobal,
-                initialRackId = rackIdGlobal, // <-- PASSA A MEMÓRIA PARA O DASHBOARD NÃO SE ESQUECER!
+                initialRackId = rackIdGlobal,
                 onActiveRackChanged = { newRackId ->
                     rackIdGlobal = newRackId
                 },
@@ -58,7 +58,7 @@ fun AppNavigation() {
             )
         }
 
-        // === ROTA DO PAIRING ATUALIZADA E LIMPA ===
+
         composable("pairing") {
             PairDeviceScreen(
                 username = usernameGlobal,
@@ -144,12 +144,12 @@ fun AppNavigation() {
                     }
                 },
 
-                // MUDAR WI-FI (Deixamos para futuro, como combinaste)
+
                 onChangeWifi = {
                     android.widget.Toast.makeText(context, "Funcionalidade brevemente disponível.", android.widget.Toast.LENGTH_SHORT).show()
                 },
 
-                // === LIGAÇÃO AO ECRÃ DE MEMBROS ===
+
                 onNavigateToSharedMembers = { nomeDoEstendal ->
                     val nomeSeguroParaRota = Uri.encode(nomeDoEstendal)
                     navController.navigate("shared_members/$nomeSeguroParaRota")

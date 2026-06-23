@@ -68,7 +68,7 @@ fun HistoryScreen(
                     val data = response.body()!!
                     hasDevice = data.has_device
                     if (data.sensors != null) {
-                        // ERRO DA IMAGEM 2 CORRIGIDO AQUI: Lemos do .sensors em vez do .history
+
                         currentTempText = data.sensors.temp ?: "--°C"
                         currentHumidText = data.sensors.hum ?: "--%"
                     }
@@ -77,7 +77,7 @@ fun HistoryScreen(
             override fun onFailure(call: Call<DashboardResponse>, t: Throwable) {}
         })
 
-        // 2. Busca o histórico COM O ID DO ESTENDAL
+
         RetrofitClient.instance.getDeviceHistory(username, rackId).enqueue(object : Callback<HistoryResponse> {
             override fun onResponse(call: Call<HistoryResponse>, response: Response<HistoryResponse>) {
                 isLoading = false

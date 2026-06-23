@@ -54,12 +54,12 @@ fun RegisterScreen(
     val isNotUsername = username.isNotBlank() && !password.contains(username, ignoreCase = true)
     val passwordsMatch = password.isNotEmpty() && password == confirmPassword
 
-    // O botão só fica ativo se TUDO estiver correto e os campos preenchidos
+
     val isFormValid = isLengthValid && hasUpper && hasLower && hasNumber &&
             isNotUsername && passwordsMatch &&
             email.isNotBlank() && username.isNotBlank()
 
-    // Navegação Automática após sucesso
+
     LaunchedEffect(successMessage) {
         if (successMessage != null) {
             delay(2000)
@@ -85,7 +85,7 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 48.dp, bottom = 32.dp), // Ajustado para caber melhor no ecrã
+                .padding(top = 48.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -115,7 +115,7 @@ fun RegisterScreen(
                     Text("SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
                     CustomTextField(value = password, onValueChange = { password = it }, placeholder = "••••••••", icon = Icons.Default.Lock, iconColor = colorCyan, isPassword = true, showPassword = showPwd, onTogglePassword = { showPwd = !showPwd })
 
-                    // CHECKLIST DE REGRAS (Visível mal o utilizador comece a escrever)
+
                     Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
                         PasswordRequirement("Pelo menos 8 caracteres", isLengthValid)
                         PasswordRequirement("Pelo menos 1 letra maiúscula", hasUpper)
@@ -129,7 +129,7 @@ fun RegisterScreen(
                     Text("CONFIRMAR SENHA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark, modifier = Modifier.padding(bottom = 8.dp))
                     CustomTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, placeholder = "Repetir password", icon = Icons.Default.Lock, iconColor = colorCyan, isPassword = true, showPassword = showConfirmPwd, onTogglePassword = { showConfirmPwd = !showConfirmPwd })
 
-                    // Regra final das passwords coincidirem
+
                     Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
                         PasswordRequirement("As passwords devem coincidir", passwordsMatch)
                     }
@@ -143,13 +143,13 @@ fun RegisterScreen(
                         Text(text = successMessage!!, color = Color(0xFF00A86B), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(bottom = 16.dp))
                     }
 
-                    // --- BOTÃO INTELIGENTE ---
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            // Se estiver válido, fica azul/ciano. Se não, fica cinzento bloqueado!
+
                             .background(
                                 if (isFormValid && !loading) Brush.linearGradient(listOf(Color(0xFF00C2E0), Color(0xFF1A5B93)))
                                 else Brush.linearGradient(listOf(Color(0xFFB0BEC5), Color(0xFF90A4AE)))
@@ -203,10 +203,10 @@ fun RegisterScreen(
     }
 }
 
-// Componente para desenhar cada linha da checklist de forma elegante
+
 @Composable
 fun PasswordRequirement(text: String, isValid: Boolean) {
-    val color = if (isValid) Color(0xFF00A86B) else Color(0xFF94B8CC) // Verde se válido, cinzento claro se não
+    val color = if (isValid) Color(0xFF00A86B) else Color(0xFF94B8CC)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(vertical = 2.dp)

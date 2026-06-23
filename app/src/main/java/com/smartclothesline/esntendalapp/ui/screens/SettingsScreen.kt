@@ -45,7 +45,7 @@ fun SettingsScreen(
     val colorCyan = Color(0xFF00C2E0)
     val colorBackground = Color(0xFFF0FBFF)
 
-    // Variável para mostrar os avisos (Toast)
+
     val context = LocalContext.current
 
     // --- ESTADOS DA API E DA GAVETA ---
@@ -54,7 +54,7 @@ fun SettingsScreen(
     var displayName by remember { mutableStateOf(username) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // Controladores da Gaveta (Pop-up inferior)
+
     var showDeviceMenu by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -116,7 +116,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- SISTEMA (AGORA CLEAN E INDIVIDUAL) ---
+
             SectionTitle("Sistema")
 
             Card(

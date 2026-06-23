@@ -6,26 +6,24 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 
-// 1. O Modelo de Dados que o IPMA devolve
 data class IpmaResponse(
     val data: List<IpmaDayForecast>
 )
 
 data class IpmaDayForecast(
-    val forecastDate: String, // Ex: "2026-06-13"
-    val tMax: String,         // Temperatura Máxima
-    val tMin: String,         // Temperatura Mínima
-    val idWeatherType: Int,   // O código do sol, chuva, nuvens...
-    val precipitaProb: String // Probabilidade de chuva
+    val forecastDate: String,
+    val tMax: String,
+    val tMin: String,
+    val idWeatherType: Int,
+    val precipitaProb: String
 )
 
-// 2. A Interface do Retrofit
+
 interface IpmaApiService {
     @GET("open-data/forecast/meteorology/cities/daily/{globalIdLocal}.json")
     fun getForecast(@Path("globalIdLocal") locationId: Int): Call<IpmaResponse>
 }
 
-// 3. O Cliente Retrofit isolado só para o IPMA
 object IpmaClient {
     private const val BASE_URL = "https://api.ipma.pt/"
 

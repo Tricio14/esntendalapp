@@ -8,7 +8,7 @@ object TokenManager {
     private const val TOKEN_KEY = "auth_token"
     private var prefs: SharedPreferences? = null
 
-    // Inicializado quando a App arranca
+
     fun init(context: Context) {
         if (prefs == null) {
             prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

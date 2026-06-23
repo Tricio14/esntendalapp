@@ -167,7 +167,7 @@ fun PairDeviceScreen(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // SE AINDA NÃO ENCONTROU O ESTENDAL, MOSTRA O AVISO E BLOQUEIA
+
             if (bleDevice == null) {
                 Spacer(modifier = Modifier.height(40.dp))
 
@@ -208,7 +208,7 @@ fun PairDeviceScreen(
                     }
                 }
             } else {
-                // ESTENDAL ENCONTRADO! MOSTRA O FORMULÁRIO.
+
                 Text(
                     text = "Estendal Encontrado!",
                     fontSize = 20.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark,
@@ -271,7 +271,7 @@ fun PairDeviceScreen(
 
                 Button(
                     onClick = {
-                        // 1. Validação básica
+
                         if (wifiSsid.isBlank() || wifiPassword.isBlank() || serialNumber.isBlank()) {
                             Toast.makeText(context, "Preenche o Serial Number, SSID e Password.", Toast.LENGTH_LONG).show()
                             return@Button
@@ -280,7 +280,7 @@ fun PairDeviceScreen(
                         isSaving = true
                         pairingStatus = "A enviar dados para o estendal..."
 
-                        // 2. Ligar e enviar as credenciais por BLE
+
                         bleManager.connectToDevice(
                             device = bleDevice!!,
                             onConnected = {

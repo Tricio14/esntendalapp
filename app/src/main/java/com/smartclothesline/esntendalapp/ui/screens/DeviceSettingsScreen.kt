@@ -34,7 +34,7 @@ import retrofit2.Response
 
 @Composable
 fun DeviceSettingsScreen(
-    currentUser: String, // O GPS agora diz-nos quem está a usar o telemóvel
+    currentUser: String,
     currentDeviceName: String,
     currentWifiName: String,
     onNavigateBack: () -> Unit,
@@ -55,7 +55,7 @@ fun DeviceSettingsScreen(
     var displayName by remember { mutableStateOf(currentDeviceName) }
     var tempName by remember { mutableStateOf(displayName) }
 
-    // Estado para guardar se o utilizador é DONO ou MEMBRO
+
     var myRole by remember { mutableStateOf("loading") }
 
     LaunchedEffect(displayName) {
@@ -181,9 +181,9 @@ fun DeviceSettingsScreen(
         }
     }
 
-    // === POP-UP DE ALTERAR NOME (Apenas Dono chega aqui) ===
+    // === POP-UP DE ALTERAR NOME ===
     if (showRenameDialog) {
-        // ... (Fica igual ao que te mandei antes, omitido aqui para não encher o ecrã)
+
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = Color.White,
@@ -212,7 +212,7 @@ fun DeviceSettingsScreen(
                     onClick = {
                         val request = RemoveDeviceRequest(nome_estendal = displayName)
 
-                        // Lógica dupla: Se for dono, remove o estendal. Se for membro, foge!
+
                         val apiCall = if (myRole == "owner") RetrofitClient.instance.removeDevice(request) else RetrofitClient.instance.leaveRack(request)
 
                         apiCall.enqueue(object : Callback<GenericResponse> {

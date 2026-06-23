@@ -45,11 +45,11 @@ fun ProfileScreen(
     var isLoading by remember { mutableStateOf(true) }
 
     // --- MAPEAMENTO IGUAL AO SITE ---
-    var usernameDb by remember { mutableStateOf("") } // O primeiro campo "Nome" (Username)
-    var email by remember { mutableStateOf(username) } // O campo "Email"
-    var nome by remember { mutableStateOf("") }       // O segundo campo "Nome" (First Name)
-    var apelido by remember { mutableStateOf("") }    // O campo "Apelido"
-    var telemovel by remember { mutableStateOf("") }  // O campo "Número de Telemóvel"
+    var usernameDb by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(username) }
+    var nome by remember { mutableStateOf("") }
+    var apelido by remember { mutableStateOf("") }
+    var telemovel by remember { mutableStateOf("") }
     var novaPassword by remember { mutableStateOf("") }
 
     LaunchedEffect(username) {
@@ -62,7 +62,6 @@ fun ProfileScreen(
                     email = data.email ?: username
                     nome = data.first_name ?: ""
                     apelido = data.last_name ?: ""
-                    // Se o telemóvel vier como "None" do Django, limpamos para ficar bonito
                     telemovel = if (data.phone_number == "None") "" else (data.phone_number ?: "")
                 }
             }
@@ -115,7 +114,7 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // --- TÍTULO DINÂMICO INTELIGENTE ---
+
                 val nomeExibicao = if (nome.isNotEmpty()) nome else usernameDb
                 Text("Conta do $nomeExibicao", fontSize = 20.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark)
                 Text(email, fontSize = 14.sp, color = Color(0xFF7AAFC8))
@@ -147,7 +146,7 @@ fun ProfileScreen(
                     )
                 )
 
-                // Dicas de segurança da password
+
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     Text("• Pelo menos 8 caracteres", fontSize = 11.sp, color = Color(0xFF94B8CC))
                     Text("• Pelo menos 1 letra maiúscula", fontSize = 11.sp, color = Color(0xFF94B8CC))
@@ -157,12 +156,12 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // Botão Guardar Alterações
+
                 Button(
                     onClick = {
                         isSaving = true // Liga o ícone de carregamento
 
-                        // Empacota os dados todos!
+
                         val updateRequest = UserProfileUpdateRequest(
                             old_username = username, // O email/username original para o Django não se perder
                             username = usernameDb,
@@ -173,7 +172,7 @@ fun ProfileScreen(
                             password = novaPassword.ifEmpty { null }
                         )
 
-                        // Envia para o servidor
+
                         RetrofitClient.instance.updateUserProfile(updateRequest).enqueue(object : Callback<GenericResponse> {
                             override fun onResponse(call: Call<GenericResponse>, response: Response<GenericResponse>) {
                                 isSaving = false
@@ -208,7 +207,7 @@ fun ProfileScreen(
     }
 }
 
-// ---> A FUNÇÃO QUE DESENHA AS CAIXAS ESTÁ AQUI! <---
+
 @Composable
 fun ProfileTextField(label: String, value: String, onValueChange: (String) -> Unit) {
     OutlinedTextField(

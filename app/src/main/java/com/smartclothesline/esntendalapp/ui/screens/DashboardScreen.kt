@@ -68,7 +68,7 @@ fun DashboardScreen(
     LaunchedEffect(deviceLocation) {
         if (deviceLocation == "A carregar...") return@LaunchedEffect
 
-        // O IPMA precisa de um ID numérico. Este conversor trata disso consoante a cidade
+
         val ipmaId = when {
             deviceLocation.lowercase().contains("tarouca") || deviceLocation.lowercase().contains("viseu") -> 1182300
             deviceLocation.lowercase().contains("porto") -> 1131200
@@ -149,7 +149,7 @@ fun DashboardScreen(
 
             HeaderSection(hasDevice = hasDevice, deviceName = deviceName, onDeviceClick = { showDeviceMenu = true })
 
-            // === CARTÃO DA METEOROLOGIA (IPMA) COM LOCALIZAÇÃO DINÂMICA ===
+
             if (hasDevice) {
                 Spacer(modifier = Modifier.height(4.dp))
                 WeatherTodayCard(
@@ -187,7 +187,7 @@ fun DashboardScreen(
                         }
                         isToggling = true
 
-                        // O SERVIDOR ESPERA "open" ou "close"!
+
                         val actionCommand = if (open) "open" else "close"
 
                         RetrofitClient.instance.controlDevice(ControlRequest(serial_number = serialNumber, action = actionCommand)).enqueue(object : Callback<ControlResponse> {
@@ -196,7 +196,7 @@ fun DashboardScreen(
                                 if (response.isSuccessful && response.body()?.ok == true) {
                                     isEstendalOpen = open
                                 } else {
-                                    // Tenta extrair a mensagem de erro que o Django enviou a reclamar
+
                                     val erroReal = try {
                                         response.errorBody()?.string() ?: "Erro Desconhecido"
                                     } catch (e: Exception) {
@@ -257,7 +257,7 @@ fun DashboardScreen(
         }
     }
 
-    // === GAVETA DO TEMPO COM LOCALIZAÇÃO DINÂMICA ===
+
     if (showWeatherSheet) {
         WeatherBottomSheet(
             location = deviceLocation, // Passa a variável

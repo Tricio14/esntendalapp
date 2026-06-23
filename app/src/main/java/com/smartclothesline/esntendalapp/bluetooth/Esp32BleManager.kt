@@ -24,10 +24,9 @@ class Esp32BleManager(private val context: Context) {
     private var isScanning = false
     private val handler = Handler(Looper.getMainLooper())
 
-    // Guardamos o callback para podermos parar a partir da Interface
+
     private var currentScanCallback: ScanCallback? = null
 
-    // Variáveis para guardar o que a App deve fazer quando o ESP32 responder
     private var wifiSuccessCallback: (() -> Unit)? = null
     private var wifiFailCallback: ((String) -> Unit)? = null
 
@@ -83,7 +82,7 @@ class Esp32BleManager(private val context: Context) {
 
             override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
-                    // SUBSCREVER PARA RECEBER NOTIFICAÇÕES DO ESP32
+
                     val service = gatt.getService(SERVICE_UUID)
                     val characteristic = service?.getCharacteristic(CHAR_UUID)
 
@@ -98,7 +97,7 @@ class Esp32BleManager(private val context: Context) {
                 }
             }
 
-            // ESTA FUNÇÃO DISPARA QUANDO O ESP32 NOS ENVIA UMA MENSAGEM!
+
             @Deprecated("Deprecated in Java")
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
                 if (characteristic.uuid == CHAR_UUID) {
@@ -131,7 +130,7 @@ class Esp32BleManager(private val context: Context) {
             return
         }
 
-        // Escreve os dados (suporta Androids novos e antigos)
+
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             val status = bluetoothGatt?.writeCharacteristic(
                 characteristic,

@@ -36,12 +36,12 @@ fun SharedMembersScreen(
     var guests by remember { mutableStateOf<List<GuestUser>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    // Controlos do painel de convidar (Bottom Sheet)
+
     var showInviteSheet by remember { mutableStateOf(false) }
     var emailInput by remember { mutableStateOf("") }
     var isInviting by remember { mutableStateOf(false) }
 
-    // Controlos do pop-up de remover
+
     var showRemoveDialog by remember { mutableStateOf(false) }
     var guestToRemove by remember { mutableStateOf<GuestUser?>(null) }
 
@@ -62,7 +62,7 @@ fun SharedMembersScreen(
         })
     }
 
-    // Carrega assim que a página abre
+
     LaunchedEffect(deviceName) {
         loadGuests()
     }
@@ -83,7 +83,7 @@ fun SharedMembersScreen(
             )
         },
         containerColor = colorBackground,
-        // BOTÃO GIGANTE NO FUNDO DO ECRÃ
+
         bottomBar = {
             Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Button(
@@ -130,7 +130,7 @@ fun SharedMembersScreen(
                                 if (guest.role == "owner") {
                                     Text("Dono", fontSize = 14.sp, color = Color(0xFF94B8CC), fontWeight = FontWeight.Medium)
                                 } else {
-                                    // Ícone para remover convidado
+
                                     IconButton(onClick = { guestToRemove = guest; showRemoveDialog = true }) {
                                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remover", tint = Color(0xFFE53935))
                                     }

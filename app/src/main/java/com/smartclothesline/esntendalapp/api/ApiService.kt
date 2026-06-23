@@ -29,7 +29,21 @@ data class RegisterResponse(
     val errors: Map<String, String>?
 )
 
-// --- MODELO DO DASHBOARD NOVO (Para o DashboardScreen) ---
+// --- MODELO DO DASHBOARD ---
+
+data class DashboardResponse(
+    val ok: Boolean,
+    val has_device: Boolean,
+    val device_id: Int?,
+    val serial_number: String?,
+    val username: String?,
+    val email: String?,
+    val device_name: String?,
+    val is_open: Boolean,
+    val lista_estendais: List<EstendalResumo>?,
+    val sensors: SensorsData?,
+    val location: String?
+)
 data class MobileDashboardResponse(
     val estendal_atual: RackInfo?,
     val sensor: SensorInfo?,
@@ -58,7 +72,7 @@ data class EstendalResumo(
     val nome: String
 )
 
-// === NOVA CLASSE DE SENSORES ===
+// === CLASSE DE SENSORES ===
 data class SensorsData(
     val temp: String?,
     val hum: String?,
@@ -69,20 +83,7 @@ data class SensorsData(
     val pressao: String?
 )
 
-// --- MODELOS ANTIGOS (Atualizados) ---
-data class DashboardResponse(
-    val ok: Boolean,
-    val has_device: Boolean,
-    val device_id: Int?,
-    val serial_number: String?,
-    val username: String?,
-    val email: String?,
-    val device_name: String?,
-    val is_open: Boolean,
-    val lista_estendais: List<EstendalResumo>?,
-    val sensors: SensorsData?, // <-- Substituímos o Map pela nossa nova classe SensorsData!
-    val location: String?
-)
+// --- MODELOS DO CONTROLE ---
 
 data class ControlRequest(
     val serial_number: String,
@@ -96,6 +97,8 @@ data class ControlResponse(
     val state: String?,
     val error: String?
 )
+
+// --- MODELOS DO PERFIL ---
 
 data class UserProfileResponse(
     val ok: Boolean,
@@ -116,6 +119,8 @@ data class UserProfileUpdateRequest(
     val password: String?
 )
 
+// --- MODELOS DO PAIRING ---
+
 data class PairDeviceRequest(
     val serial_number: String,
     val pairing_code: String,
@@ -124,11 +129,14 @@ data class PairDeviceRequest(
     val username: String
 )
 
+
 data class GenericResponse(
     val ok: Boolean,
     val message: String?,
     val error: String?
 )
+
+// --- MODELOS DO RENAME DEVICE ---
 
 data class RenameDeviceRequest(
     val nome_antigo: String,
@@ -163,6 +171,8 @@ data class InviteRequest(
     val nome_estendal: String,
     val email: String
 )
+
+// --- MODELOS DOS CONVIDADOS ---
 
 data class GuestUser(
     val id: Int,

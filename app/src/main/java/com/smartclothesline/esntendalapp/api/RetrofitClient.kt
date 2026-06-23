@@ -17,7 +17,7 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    // AQUI ESTÁ A MAGIA DO TOKEN!
+
     private val httpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
             val original = chain.request()
@@ -25,7 +25,7 @@ object RetrofitClient {
 
             val token = TokenManager.getToken()
 
-            // Só adiciona o token se ele existir E a rota NÃO for o login nem o registo
+
             if (!token.isNullOrEmpty() && !original.url.encodedPath.contains("login") && !original.url.encodedPath.contains("registar")) {
                 requestBuilder.header("Authorization", "Token $token")
             }
