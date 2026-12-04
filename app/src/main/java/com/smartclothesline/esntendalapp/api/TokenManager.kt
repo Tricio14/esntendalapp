@@ -4,7 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 
 object TokenManager {
-    private const val PREFS_NAME = "smart_clothesline_prefs"
+    /**
+     * Must stay in sync with res/xml/backup_rules.xml and res/xml/data_extraction_rules.xml,
+     * which exclude "$PREFS_NAME.xml" from Android backups (checked by BackupRulesTest).
+     */
+    const val PREFS_NAME = "smart_clothesline_prefs"
     private const val TOKEN_KEY = "auth_token"
     private var prefs: SharedPreferences? = null
 
