@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.smartclothesline.esntendalapp.api.TokenManager
 import com.smartclothesline.esntendalapp.ui.screens.*
 
 @Composable
@@ -101,6 +102,10 @@ fun AppNavigation() {
                     navController.navigate("device_settings/$nomeSeguro")
                 },
                 onLogout = {
+                    // End the session locally: the token must not survive a logout.
+                    TokenManager.clearToken()
+                    usernameGlobal = ""
+                    rackIdGlobal = null
                     navController.navigate("login") { popUpTo(0) }
                 }
             )
