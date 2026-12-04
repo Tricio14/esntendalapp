@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -154,7 +155,7 @@ fun SettingsScreen(
 
             // --- LOGOUT ---
             Button(onClick = onLogout, colors = ButtonDefaults.buttonColors(containerColor = colorCyan.copy(alpha = 0.04f)), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(56.dp).border(1.5.dp, Color(0xFF0099B8).copy(alpha = 0.2f), RoundedCornerShape(20.dp)), elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)) {
-                Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color(0xFF0099B8), modifier = Modifier.size(18.dp)); Spacer(modifier = Modifier.width(8.dp)); Text("Sair da Conta", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0099B8))
+                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = Color(0xFF0099B8), modifier = Modifier.size(18.dp)); Spacer(modifier = Modifier.width(8.dp)); Text("Sair da Conta", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0099B8))
             }
             Text("Estendal Inteligente v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Color(0xFFB0D0DE), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
             Spacer(modifier = Modifier.height(16.dp))

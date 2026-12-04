@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,7 +96,7 @@ fun DeviceSettingsScreen(
             TopAppBar(
                 title = { Text("Definições do Estendal", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
+                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colorBackground)
             )
@@ -174,7 +176,7 @@ fun DeviceSettingsScreen(
                 Column {
                     val titleText = if (myRole == "owner") "Remover Dispositivo" else "Sair do Estendal"
                     val subText = if (myRole == "owner") "Apaga o estendal da tua conta para sempre" else "Deixas de ter acesso a este estendal"
-                    val iconVector = if (myRole == "owner") Icons.Rounded.DeleteOutline else Icons.Rounded.DirectionsRun
+                    val iconVector = if (myRole == "owner") Icons.Rounded.DeleteOutline else Icons.AutoMirrored.Rounded.DirectionsRun
 
                     SettingsRow(icon = iconVector, iconColor = colorDanger, title = titleText, subtitle = subText, textColor = colorDanger, onClick = { showRemoveDialog = true })
                 }

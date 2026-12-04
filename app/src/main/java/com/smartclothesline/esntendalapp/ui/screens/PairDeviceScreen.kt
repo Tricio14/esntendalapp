@@ -14,8 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -160,7 +160,7 @@ fun PairDeviceScreen(
             TopAppBar(
                 title = { Text("Adicionar Estendal", fontSize = 18.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark) },
                 navigationIcon = {
-                    IconButton(onClick = { onNavigateBack() }) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
+                    IconButton(onClick = { onNavigateBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colorBackground)
             )
@@ -180,7 +180,7 @@ fun PairDeviceScreen(
                 Spacer(modifier = Modifier.height(40.dp))
 
                 Icon(
-                    imageVector = if (bluetoothError) Icons.Rounded.Warning else Icons.Rounded.BluetoothSearching,
+                    imageVector = if (bluetoothError) Icons.Rounded.Warning else Icons.AutoMirrored.Rounded.BluetoothSearching,
                     contentDescription = null,
                     tint = if (bluetoothError) Color(0xFFE53935) else colorCyan,
                     modifier = Modifier.size(80.dp)

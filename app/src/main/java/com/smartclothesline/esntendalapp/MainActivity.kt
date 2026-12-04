@@ -5,7 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.smartclothesline.esntendalapp.api.TokenManager
 import com.smartclothesline.esntendalapp.ui.navigation.AppNavigation
@@ -18,8 +19,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             EsntendalappTheme {
-                // Screens draw their own insets (systemBarsPadding), so the padding is not applied here.
-                Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
+                // Each screen has its own Scaffold and handles system-bar insets itself.
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppNavigation()
                 }
             }
