@@ -1,32 +1,32 @@
 # BLE Wi-Fi provisioning: review and proposed secure design
 
-Status: **proposal**. This needs matching firmware changes on the ESP32, which is not
-in this repository, so the BLE protocol itself is not changed in this PR. The only
-app-side change made here is that BLE log lines are now debug-only and no longer
-echo raw device messages.
+Status:
+- **App-side fixes: done** (B4–B7 below). They stay compatible with the current firmware.
+- **Encryption and device authentication (B1–B3, B8): proposal.** These need a firmware update on
+  the ESP32, which lives in a separate repository.
 
-## 1. How it works today
+## 1. Protocol of the current firmware
 
 `bluetooth/Esp32BleManager.kt` + `ui/screens/PairDeviceScreen.kt`:
 
 1. Scan for any BLE device whose advertised name contains `Estendal` **or `ESP32`**; the first match is used.
 2. Connect (no bonding), discover service `4fafc201-…-c5c9c331914b`, characteristic `beb5483e-…-ea07361b26a8`.
 3. Write the UTF-8 string `"<ssid>:<password>"` to that characteristic.
-4. As soon as the local write is accepted, call the backend `POST api/pair/` with
-   `serial_number` + `pairing_code` typed by the user.
+4. ~~As soon as the local write is accepted~~ After the device answers `WIFI_OK` (see B4), call the
+   backend `POST api/pair/` with the `serial_number` and `pairing_code` typed by the user.
 
 ## 2. Findings
 
-| # | Severity | Finding |
-|---|----------|---------|
-| B1 | **High** | The Wi-Fi password is sent in **plaintext** over an unauthenticated, unencrypted GATT link (no bonding, no encrypted-only characteristic permissions). Anyone within radio range with a cheap BLE sniffer (nRF52 dongle + Wireshark) can capture the home Wi-Fi password during setup. |
-| B2 | **High** | **No device authentication.** Any device advertising a name containing `ESP32` (the default name of countless dev boards) is accepted. An attacker can advertise first ("evil twin") and receive the credentials. The device found over BLE is never checked against the serial number typed by the user. |
-| B3 | Medium | The service/characteristic UUIDs are the ones from the public Arduino `BLE_server` example, so unrelated ESP32 devices nearby expose the same GATT layout, which makes B2 easier and causes accidental mis-pairing. |
-| B4 | Medium | **Success is reported before the device joins Wi-Fi.** `onSuccess` fires when Android accepts the write, not when the device answers `WIFI_OK`. `wifiSuccessCallback`/`wifiFailCallback` are never assigned, so `WIFI_OK`/`WIFI_FAIL` are ignored and a wrong password still "succeeds". |
-| B5 | Medium | Notifications are only enabled locally (`setCharacteristicNotification`); the Client Characteristic Configuration Descriptor (0x2902) is never written, so a standard ESP32 GATT server will not send notifications at all. On Android 13+ only the 3-argument `onCharacteristicChanged` override is the supported one. |
-| B6 | Low | `:` as delimiter is ambiguous: an SSID containing `:` is split wrongly (passwords with `:` depend on how the firmware splits). No length validation (SSID ≤ 32 bytes, WPA2 passphrase 8–63). |
-| B7 | Low | No MTU negotiation; a 32-byte SSID + 63-byte password exceeds the default 20-byte ATT payload and relies on long-write support in the firmware. |
-| B8 | Info | The `pairing_code` (a per-device secret, presumably on a label) is only ever sent to the server, never used to prove to the *device* that the phone is authorised, nor to prove to the *phone* that it is talking to the right device. |
+| # | Severity | Finding | Status |
+|---|----------|---------|--------|
+| B1 | **High** | The Wi-Fi password is sent in **plaintext** over an unauthenticated, unencrypted GATT link (no bonding, no encrypted-only characteristic permissions). Anyone within radio range with a cheap BLE sniffer (nRF52 dongle + Wireshark) can capture the home Wi-Fi password during setup. | Open (firmware) |
+| B2 | **High** | **No device authentication.** Any device advertising a name containing `ESP32` (the default name of countless dev boards) is accepted. An attacker can advertise first ("evil twin") and receive the credentials. The device found over BLE is never checked against the serial number typed by the user. | Open (firmware) |
+| B3 | Medium | The service/characteristic UUIDs are the ones from the public Arduino `BLE_server` example, so unrelated ESP32 devices nearby expose the same GATT layout, which makes B2 easier and causes accidental mis-pairing. | Open (firmware) |
+| B4 | Medium | **Success is reported before the device joins Wi-Fi.** `onSuccess` fires when Android accepts the write, not when the device answers `WIFI_OK`. `wifiSuccessCallback`/`wifiFailCallback` are never assigned, so `WIFI_OK`/`WIFI_FAIL` are ignored and a wrong password still "succeeds". | **Fixed in app** |
+| B5 | Medium | Notifications are only enabled locally (`setCharacteristicNotification`); the Client Characteristic Configuration Descriptor (0x2902) is never written, so a standard ESP32 GATT server will not send notifications at all. On Android 13+ only the 3-argument `onCharacteristicChanged` override is the supported one. | **Fixed in app** |
+| B6 | Low | `:` as delimiter is ambiguous: an SSID containing `:` is split wrongly (passwords with `:` depend on how the firmware splits). No length validation (SSID ≤ 32 bytes, WPA2 passphrase 8–63). | **Mitigated in app** (validation; `:` rejected in SSID) |
+| B7 | Low | No MTU negotiation; a 32-byte SSID + 63-byte password exceeds the default 20-byte ATT payload and relies on long-write support in the firmware. | **Fixed in app** (MTU 185 requested) |
+| B8 | Info | The `pairing_code` (a per-device secret, presumably on a label) is only ever sent to the server, never used to prove to the *device* that the phone is authorised, nor to prove to the *phone* that it is talking to the right device. | Open (firmware) |
 
 ## 3. Recommended solution: Espressif Unified Provisioning, Security 2
 
@@ -85,11 +85,18 @@ Rolling your own crypto is error-prone; the Espressif stack is preferred.
 3. Backend: unchanged (still validates `pairing_code`); optionally rotate the pairing code after a successful pairing.
 4. Tests: instrumented test against a dev board; negative tests (wrong PoP, fake device, wrong Wi-Fi password).
 
-## 5. Quick app-only fixes possible before firmware changes
+## 5. App-side fixes already implemented
 
-These reduce bugs but **do not** fix B1/B2 (that requires firmware support):
+These fix bugs but **do not** fix B1/B2, which need firmware support:
 
-- Scan only for the exact advertised name of the device being set up (needs the naming convention from firmware).
-- Write the CCCD descriptor, implement the API 33+ callback, and advance only on `WIFI_OK` (B4/B5); needs confirmation of the firmware's response strings.
-- Validate SSID/password lengths and reject `:` in the SSID until the framing is replaced (B6).
-- Request a larger MTU (B7).
+- All GATT callbacks are delivered on the main thread. Previously, UI Toasts were called from the binder thread, which could crash the app.
+- The CCCD (0x2902) is written so notifications arrive; the API 33+ `onCharacteristicChanged` variant is implemented.
+- Success is reported on `WIFI_OK`; `WIFI_FAIL` and lost connections are errors. For firmware without notifications
+  (no CCCD), the acknowledged write is used, as before. If notifications are on but no status arrives within 25 s,
+  the app proceeds as before, so onboarding does not break with existing devices.
+- SSID (≤ 32 bytes, no control characters, no `:`) and WPA passphrase (8–63 printable ASCII, or 64 hex) are validated before sending.
+- MTU 185 is requested; the Wi-Fi password field is masked; credentials are never logged.
+- Logic is in `WifiProvisioning.kt` and covered by `WifiProvisioningTest`.
+
+Still to do once the firmware exposes a naming convention: scan only for the exact advertised name
+derived from the serial number, instead of any name containing `Estendal`/`ESP32`.
