@@ -1,93 +1,98 @@
 # Pre-publication security review
 
-Date: 2026-12-04 · Scope: whole repository (`main` @ `089ca4c`) plus the full Git history.
-Purpose: decide whether the repository can be made public, and harden the app before it is.
+Date: 2026-12-04 · Scope: the whole Android app repository and its full Git history.
+Goal: make the repository safe to publish and bring it to a professional standard.
 
-## 1. Git history scan (all commits, including deleted files)
+## 1. Git history
 
-**Method**
-- Remote refs: only `main` (no other branches or tags). 17 commits, 152 unique blobs (13 binary), no unreachable objects.
-- Every blob reachable from any commit was scanned, including files that no longer exist
-  (`ForgetPasswordScreen.kt`, removed in a later commit). Rules: private keys, AWS/Google/GitHub/Slack/Stripe tokens, JWTs,
-  database connection strings, URLs with embedded credentials, Firebase config, `password=`/`token=`/`pin=`-style
-  assignments, Android signing material (`*.jks`, `storePassword`), IPv4 addresses, e-mail addresses, local user paths,
-  high-entropy strings, sensitive file names (`.env`, `local.properties`, `google-services.json`, keystores).
-- Binary files (PNG/WebP/JAR) were checked for EXIF/XMP/text chunks and embedded paths.
-- Commit messages were scanned with the same secret rules.
+### Method
+- Every blob reachable from every ref was scanned, including files that were later deleted
+  (e.g. an earlier `ForgetPasswordScreen.kt`), plus commit messages and author/committer metadata.
+- Rules: private keys; AWS, Google, GitHub, Slack and Stripe tokens; JWTs; database connection strings;
+  URLs with embedded credentials; Firebase config; `password=`/`token=`/`pin=`-style assignments;
+  Android signing material; IP addresses; e-mail addresses; local user paths; high-entropy strings;
+  sensitive file names (`.env`, `local.properties`, `google-services.json`, keystores).
+- Binary files were checked for EXIF/XMP/text metadata and embedded paths.
 
-**Results**
+### Findings and actions
 
-| Finding | Where | Assessment |
-|---------|-------|------------|
-| No secrets, keys, tokens, keystores, `.env`, `local.properties` or `google-services.json` were ever committed | whole history | ✅ OK |
-| `Log.d(..., "Email: '${email}' \| Pass: '${password}'")` | `LoginScreen.kt` in commit `2e99f9d`, removed in `cba4da4` | Code only, no real values. It printed users' passwords to Logcat in builds from that commit. No action needed on the repository. |
-| Physical test-device serial (`serial=[redacted]`) | `.idea/deploymentTargetSelector.xml` (current + history) | Low sensitivity. Untracked and git-ignored in this PR; it stays in history. |
-| Author e-mails `[student e-mail, removed]`, `[student e-mail, removed]` | commit metadata | Become public with the repo. Needs **both authors' agreement**; can only be removed by rewriting history (not done). |
-| Backend domain `estendal.smartclothesline.org` and all API routes | `RetrofitClient.kt`, `ApiService.kt` | Expected for a client app; the server must not rely on the routes being unknown. |
-| `logo.png` XMP metadata | `res/drawable/logo.png` | Only `CreatorTool = Adobe Photoshop 22.0 (Windows)`. Harmless. |
-| BLE service/characteristic UUIDs | `Esp32BleManager.kt` | Public Arduino example UUIDs; not secret (see BLE doc). |
-| No IP addresses, connection strings or local paths | whole history | ✅ OK |
+| Finding | Action |
+|---------|--------|
+| **No credentials, keys, tokens, keystores or env files were ever committed.** | Nothing to revoke or rotate. |
+| Commit author e-mails were institutional addresses that contain student numbers (personal data). | History rewritten with `git filter-repo --mailmap`: both authors now appear with their GitHub `noreply` addresses. Authorship, dates and the number of commits are unchanged. Done with both authors' authorisation, after a full backup bundle of the old history. |
+| `.idea/deploymentTargetSelector.xml` contained the serial number of a physical test phone. | Removed from **every** commit and git-ignored. |
+| A committed Kotlin daemon crash log (`.kotlin/errors/*.log`). | Removed from every commit; `.kotlin/` git-ignored. |
+| An early commit contained a debug `Log.d` that printed the typed e-mail and password. | Source code only, no real values; removed in the next commit. Logging is now centrally sanitised (see R1). |
+| `logo.png` XMP metadata | Only the editing tool name; harmless. |
+| Backend domain and API routes are visible. | Expected for a client app; the backend must not rely on them being secret. |
 
-**Verdict:** the history contains no credentials. History was **not** rewritten.
+After the rewrite, the scan finds **no personal e-mail addresses, device identifiers or secrets** in any
+commit. CI now runs [Gitleaks](https://github.com/gitleaks/gitleaks) on the full history for every push and PR.
 
-## 2. Risks found in the code, and what this PR does
+## 2. Application risks and fixes
 
-| # | Risk | Severity | Change in this PR |
-|---|------|----------|-------------------|
-| R1 | `HttpLoggingInterceptor.Level.BODY` always on, in release too: login, register and profile-update **passwords** and the **auth token** were written to Logcat | High | Logging interceptor only installed when `BuildConfig.DEBUG`; level `HEADERS` (never bodies); `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `X-CSRFToken` redacted; every line passes through `LogSanitizer`. Release builds have no HTTP logging. |
-| R2 | `android:usesCleartextTraffic="true"` although every endpoint is HTTPS | Medium | Set to `false` and added `network_security_config.xml` (cleartext refused for all domains, system CAs only). |
-| R3 | Auth token in `SharedPreferences` with `allowBackup="true"` and empty backup rules, so the token went to Google cloud backups and device transfers | Medium | `smart_clothesline_prefs.xml` excluded in `backup_rules.xml` (API ≤ 30) and in both `cloud-backup` and `device-transfer` of `data_extraction_rules.xml` (API 31+). Users log in again after a restore. |
-| R4 | `DeviceSettingsScreen` logged the user's **e-mail**; BLE manager logged raw device messages; all logs present in release | Low | New `AppLog` wrapper: debug-only plus sanitised. E-mail removed from the message; BLE only logs known status codes. |
-| R5 | Kotlin daemon crash log committed (`.kotlin/errors/*.log`) | Low | File removed; `.kotlin/` ignored. |
-| R6 | IDE file with device serial tracked | Low | `.idea/deploymentTargetSelector.xml` untracked and ignored. |
-| R7 | No guard against committing signing keys or secrets in future | Low | `.gitignore` now covers `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `google-services.json`, `.env*`. |
-| R8 | BLE Wi-Fi provisioning sends the Wi-Fi password in plaintext to any device named `*ESP32*` | **High** | **Not changed** (needs firmware). Full review and proposed design in [`BLE_WIFI_PROVISIONING.md`](BLE_WIFI_PROVISIONING.md). |
+| # | Risk (before) | Severity | Fix |
+|---|---------------|----------|-----|
+| R1 | OkHttp `Level.BODY` logging in **all** builds: passwords (login, register, profile) and the auth token were written to Logcat. | High | HTTP logging only in debug builds, headers only (no bodies), `Authorization`/cookies redacted, every line through `LogSanitizer`; `AppLog` wrapper for app logs; R8 strips `Log.d/v/i` in release. |
+| R2 | Auth token stored in **plaintext** `SharedPreferences`. | Medium | AES-256-GCM encryption with a non-exportable Android Keystore key (`TokenCipher`, `TokenRepository`); legacy plaintext tokens migrated on first read; no plaintext fallback if the Keystore fails. |
+| R3 | Token included in **cloud backups and device transfers**. | Medium | Preferences file excluded in `backup_rules.xml` and `data_extraction_rules.xml`. |
+| R4 | **Logout did not delete the token**. | Medium | Logout clears the token (memory and disk) and session state. |
+| R5 | `usesCleartextTraffic="true"`. | Medium | Cleartext disabled; `network_security_config.xml` allows HTTPS only and trusts system CAs only. |
+| R6 | BLE: success reported before the device joined Wi-Fi; `WIFI_FAIL` ignored; notifications never enabled (no CCCD write). | Medium | Fixed: CCCD written, API 33+ callback, success only on `WIFI_OK`, errors on `WIFI_FAIL` and lost connections. Still compatible with existing firmware. |
+| R7 | BLE GATT callbacks invoked UI code (Toasts) on a binder thread, which could crash the app. | Medium | All callbacks posted to the main thread. |
+| R8 | Wi-Fi password field shown in clear text; no input validation. | Low | Masked field with show/hide; SSID and WPA passphrase validated before sending. |
+| R9 | Location permission requested on all Android versions. | Low | Location and legacy Bluetooth permissions limited to Android ≤ 11 (`maxSdkVersion="30"`); BLE declared optional. |
+| R10 | Release build not minified. | Low | R8 enabled with keep rules for Retrofit/Gson. |
+| R11 | User e-mail written to Logcat in device settings. | Low | Removed. |
+| R12 | Hard-coded fake values (app "v3.1.0", "Firmware v2.4.1"). | Low | Real `BuildConfig.VERSION_NAME`; fake firmware status removed. |
+| R13 | **BLE Wi-Fi credentials sent unencrypted, without device authentication.** | **High** | **Open: needs a firmware update.** Design: Espressif Unified Provisioning Security 2 (SRP6a + AES-GCM) with the pairing code as proof of possession. See [`BLE_WIFI_PROVISIONING.md`](BLE_WIFI_PROVISIONING.md). |
 
-### Residual risks / follow-ups (not in this PR)
+### Residual risks and recommendations
 
-- R8 BLE provisioning (above): the most important remaining issue.
-- Token is stored unencrypted in app-private storage. Acceptable on non-rooted devices; consider moving it to a
-  Keystore-backed store. Note: `androidx.security:security-crypto` is deprecated, so prefer a small Keystore AES-GCM wrapper.
-- `isMinifyEnabled = false` for release: no R8 shrinking/obfuscation. Enable it before publishing an APK.
-- `Gson.setLenient()` accepts malformed JSON; harmless here but unnecessary.
-- `gradle/wrapper/gradle-wrapper.jar` could not be checksum-verified offline. Add the
-  `gradle/actions/wrapper-validation` GitHub Action once the repository has CI.
-- Backend security (authorisation on `api/device/*`, rate limiting of `api/login/`, validation of `pairing_code`) is outside this repository and was not reviewed.
+- **R13 (BLE encryption)** is the main open item and requires the firmware repository.
+- **Backend (out of scope)**: several endpoints receive the username/e-mail as a parameter. The server must
+  authorise every request from the token, not from those parameters (IDOR risk), and rate-limit `api/login/`.
+- Login and register trim leading/trailing spaces from passwords. This was kept for compatibility with existing
+  accounts; changing it needs a coordinated backend change.
+- Compose BOM 2024.09 is pinned next to a newer standalone Foundation version; align them (Dependabot will propose updates).
+- `Gson.setLenient()` is unnecessary.
 
-## 3. Licensing
+## 3. Repository hygiene
 
-No `LICENSE` file was added, by design: choosing a licence needs both authors' explicit agreement.
-Without one, the public code stays "all rights reserved" (README states this).
+- **License**: MIT, copyright both authors, added with both authors' agreement.
+- `.gitignore` covers build output, IDE per-user state, `.kotlin/`, keystores, `keystore.properties`,
+  `google-services.json`, `.env*`.
+- **CI** (`.github/workflows/android.yml`): Gradle wrapper checksum validation, unit tests, Lint, debug and
+  release (R8) builds, Gitleaks full-history scan. Actions are pinned to commit SHAs; the token is read-only.
+- **Dependabot** for Gradle and GitHub Actions; **SECURITY.md** with private vulnerability reporting.
 
 ## 4. Tests
 
-Environment limitation: this review ran in a sandbox without the Android SDK and without network access to
-Google Maven, Maven Central or the Gradle distribution server, so `./gradlew` could not be run. Instead:
+The review sandbox had no Android SDK and no access to Google Maven or Maven Central, so Gradle could not run
+there. The CI workflow runs the full Gradle build on GitHub. Locally:
 
-- Unit tests were compiled with **kotlinc 2.0.21** (the project's Kotlin version, checksum-verified) and run with
-  **JUnit 4.13.2** (the project's JUnit version), from `app/`, which is the working directory Gradle uses.
-- `RetrofitClient.kt` and `AppLog.kt`, which depend on Android/OkHttp, were type-checked against
-  minimal stubs that have the real API signatures (OkHttp 4.11, Retrofit 2.9, `android.util.Log`, `BuildConfig`).
-- Instrumented tests (`ExampleInstrumentedTest`) need a device or emulator and were **not run**.
+- All JVM unit tests were compiled with **kotlinc 2.0.21** and run with **JUnit 4.13.2** (the project's versions),
+  from `app/`, which is the working directory Gradle uses.
+- Android-dependent code (`Esp32BleManager`, `TokenManager`, `KeystoreKeyProvider`, `RetrofitClient`, `AppLog`) was
+  type-checked against Java stubs with the real Android SDK / OkHttp / Retrofit signatures: no errors, no warnings.
+- Compose screens and instrumented tests need the Android toolchain and a device; these are covered by CI and manual testing.
 
-| Suite | Tests | Result |
-|-------|-------|--------|
-| `ExampleUnitTest` (existing) | 1 | ✅ pass |
-| `LogSanitizerTest` (new) | 14 | ✅ pass |
-| `HttpLogPolicyTest` (new) | 4 | ✅ pass |
-| `SecurityConfigTest` (new: manifest, network config, backup rules, source scan for BODY logging / raw `Log` calls / `http://` URLs) | 8 | ✅ pass |
-| `SecurityUtilsTest` (new) | 1 | ✅ pass |
-| **Total** | **28** | **28 passed, 0 failed** |
+| Suite | Tests |
+|-------|-------|
+| `auth.TokenCipherTest` | 7 |
+| `auth.TokenRepositoryTest` | 7 |
+| `bluetooth.WifiProvisioningTest` | 9 |
+| `security.LogSanitizerTest` | 14 |
+| `security.HttpLogPolicyTest` | 4 |
+| `security.SecurityConfigTest` | 10 |
+| `security.SecurityUtilsTest` | 1 |
+| **Total** | **52, all passing** |
 
-Negative check: the same new tests run against the original `main` sources fail as expected (6 failures in
-`SecurityConfigTest`: BODY/raw logging, cleartext ×2, backup ×3), so they detect regressions.
+Negative check: the configuration tests fail on the original code (cleartext, backups, body logging), so they
+guard against regressions.
 
-**Before merging, please run on a machine with the Android SDK:**
-
-```bash
-./gradlew clean testDebugUnitTest assembleDebug assembleRelease lintDebug
-./gradlew connectedDebugAndroidTest   # with a device attached
-```
-
-Then do a manual smoke test: login, dashboard, open/close, pairing. In a debug build, Logcat should show request
-lines and headers with `Authorization: ██`, and no bodies. In a release build, no `HTTP` logs should appear.
+### Manual checks before a release
+1. CI green on `main` (build, lint, tests, Gitleaks).
+2. Debug build: Logcat shows HTTP headers with `Authorization: ██` and no bodies.
+3. Release build: login, dashboard, open/close, history, logout work (validates the R8 keep rules); no `HTTP` logs.
+4. Onboard a clothesline with a correct and with a wrong Wi-Fi password (the wrong one must now show an error if the firmware sends `WIFI_FAIL`).
