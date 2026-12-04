@@ -2,28 +2,53 @@ package com.smartclothesline.esntendalapp.api
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.smartclothesline.esntendalapp.auth.KeyValueStore
+import com.smartclothesline.esntendalapp.auth.KeystoreKeyProvider
+import com.smartclothesline.esntendalapp.auth.TokenCipher
+import com.smartclothesline.esntendalapp.auth.TokenRepository
+import com.smartclothesline.esntendalapp.utils.AppLog
 
+/**
+ * App-wide access to the session token.
+ *
+ * The token is encrypted with a key held in the Android Keystore (see [TokenRepository]),
+ * and the preferences file is additionally excluded from Android backups.
+ */
 object TokenManager {
-    private const val PREFS_NAME = "smart_clothesline_prefs"
-    private const val TOKEN_KEY = "auth_token"
-    private var prefs: SharedPreferences? = null
+    /**
+     * Must stay in sync with res/xml/backup_rules.xml and res/xml/data_extraction_rules.xml,
+     * which exclude "$PREFS_NAME.xml" from Android backups (checked by SecurityConfigTest).
+     */
+    const val PREFS_NAME = "smart_clothesline_prefs"
 
+    @Volatile private var repository: TokenRepository? = null
 
     fun init(context: Context) {
-        if (prefs == null) {
-            prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (repository != null) return
+        synchronized(this) {
+            if (repository != null) return
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            repository = TokenRepository(
+                store = SharedPreferencesStore(prefs),
+                cipher = TokenCipher(KeystoreKeyProvider::getOrCreateKey),
+                onError = { AppLog.e("TokenManager", it) },
+            )
         }
     }
 
     fun saveToken(token: String) {
-        prefs?.edit()?.putString(TOKEN_KEY, token)?.apply()
+        repository?.save(token)
     }
 
-    fun getToken(): String? {
-        return prefs?.getString(TOKEN_KEY, null)
-    }
+    fun getToken(): String? = repository?.get()
 
     fun clearToken() {
-        prefs?.edit()?.remove(TOKEN_KEY)?.apply()
+        repository?.clear()
+    }
+
+    private class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueStore {
+        override fun get(key: String): String? = prefs.getString(key, null)
+        override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+        override fun remove(key: String) { prefs.edit().remove(key).apply() }
     }
 }

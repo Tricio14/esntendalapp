@@ -1,0 +1,9 @@
+# Gitleaks configuration used by CI (.github/workflows/android.yml).
+title = "esntendalapp"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Unit-test fixtures contain fake credentials (e.g. Django REST framework's public example token) to test log sanitisation and token encryption."
+paths = ['''^app/src/test/.*Test\.kt$''']

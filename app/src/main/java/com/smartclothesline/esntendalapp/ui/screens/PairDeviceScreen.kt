@@ -14,8 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +32,13 @@ import com.smartclothesline.esntendalapp.api.GenericResponse
 import com.smartclothesline.esntendalapp.api.PairDeviceRequest
 import com.smartclothesline.esntendalapp.api.RetrofitClient
 import com.smartclothesline.esntendalapp.bluetooth.Esp32BleManager
+import com.smartclothesline.esntendalapp.bluetooth.WifiProvisioning
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -89,6 +96,7 @@ fun PairDeviceScreen(
     var location by remember { mutableStateOf("Peso da Régua") }
     var wifiSsid by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
+    var showWifiPassword by remember { mutableStateOf(false) }
 
     var isSaving by remember { mutableStateOf(false) }
     var pairingStatus by remember { mutableStateOf("") }
@@ -152,7 +160,7 @@ fun PairDeviceScreen(
             TopAppBar(
                 title = { Text("Adicionar Estendal", fontSize = 18.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark) },
                 navigationIcon = {
-                    IconButton(onClick = { onNavigateBack() }) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
+                    IconButton(onClick = { onNavigateBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = colorPrimaryDark) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colorBackground)
             )
@@ -172,7 +180,7 @@ fun PairDeviceScreen(
                 Spacer(modifier = Modifier.height(40.dp))
 
                 Icon(
-                    imageVector = if (bluetoothError) Icons.Rounded.Warning else Icons.Rounded.BluetoothSearching,
+                    imageVector = if (bluetoothError) Icons.Rounded.Warning else Icons.AutoMirrored.Rounded.BluetoothSearching,
                     contentDescription = null,
                     tint = if (bluetoothError) Color(0xFFE53935) else colorCyan,
                     modifier = Modifier.size(80.dp)
@@ -264,6 +272,17 @@ fun PairDeviceScreen(
                 OutlinedTextField(
                     value = wifiPassword, onValueChange = { wifiPassword = it },
                     label = { Text("Password do Wi-Fi") },
+                    singleLine = true,
+                    visualTransformation = if (showWifiPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { showWifiPassword = !showWifiPassword }) {
+                            Icon(
+                                if (showWifiPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showWifiPassword) "Esconder password" else "Mostrar password"
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colorCyan, unfocusedContainerColor = Color.White, focusedContainerColor = Color.White)
@@ -272,8 +291,17 @@ fun PairDeviceScreen(
                 Button(
                     onClick = {
 
-                        if (wifiSsid.isBlank() || wifiPassword.isBlank() || serialNumber.isBlank()) {
-                            Toast.makeText(context, "Preenche o Serial Number, SSID e Password.", Toast.LENGTH_LONG).show()
+                        if (wifiSsid.isBlank() || wifiPassword.isBlank() || serialNumber.isBlank() || pairingCode.isBlank()) {
+                            Toast.makeText(context, "Preenche o Serial Number, o Código de Emparelhamento, o SSID e a Password.", Toast.LENGTH_LONG).show()
+                            return@Button
+                        }
+                        WifiProvisioning.validate(wifiSsid, wifiPassword)?.let { problem ->
+                            Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
+                            return@Button
+                        }
+                        val device = bleDevice
+                        if (device == null) {
+                            Toast.makeText(context, "Estendal não encontrado. Volta a procurar via Bluetooth.", Toast.LENGTH_LONG).show()
                             return@Button
                         }
 
@@ -282,14 +310,15 @@ fun PairDeviceScreen(
 
 
                         bleManager.connectToDevice(
-                            device = bleDevice!!,
+                            device = device,
                             onConnected = {
+                                pairingStatus = "A aguardar confirmação do estendal..."
 
                                 bleManager.sendWifiCredentials(
                                     ssid = wifiSsid,
                                     pass = wifiPassword,
                                     onSuccess = {
-                                        // 3. ASSIM QUE ENVIA, DISPARA LOGO PARA O DJANGO!
+                                        // The device accepted the Wi-Fi credentials: register it on the backend.
                                         pairingStatus = "A registar no servidor..."
                                         sendToDjangoApi()
                                     },
@@ -306,7 +335,8 @@ fun PairDeviceScreen(
                             }
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colorCyan),
+                    enabled = !isSaving,
+                    colors = ButtonDefaults.buttonColors(containerColor = colorCyan, disabledContainerColor = colorCyan),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().height(56.dp)
                 ) {

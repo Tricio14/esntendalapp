@@ -13,3 +13,19 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Kotlin compiler daemon logs / caches
+.kotlin/
+
+# Per-developer Android Studio state (contains the serial of the selected test device)
+/.idea/deploymentTargetSelector.xml
+
+# Signing material and secrets must never be committed
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+google-services.json
+.env
+.env.*
