@@ -7,7 +7,7 @@ import android.bluetooth.le.ScanResult
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import com.smartclothesline.esntendalapp.utils.AppLog
 import java.util.UUID
 
 @SuppressLint("MissingPermission")
@@ -50,7 +50,7 @@ class Esp32BleManager(private val context: Context) {
 
         isScanning = true
         scanner?.startScan(currentScanCallback)
-        Log.d("BLE", "A procurar estendais (20s max)...")
+        AppLog.d("BLE", "A procurar estendais (20s max)...")
 
         handler.postDelayed({
             if (isScanning) {
@@ -72,10 +72,10 @@ class Esp32BleManager(private val context: Context) {
         bluetoothGatt = device.connectGatt(context, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    Log.d("BLE", "Ligado ao ESP32! A procurar serviços...")
+                    AppLog.d("BLE", "Ligado ao ESP32! A procurar serviços...")
                     gatt.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    Log.e("BLE", "Desligado do ESP32.")
+                    AppLog.e("BLE", "Desligado do ESP32.")
                     onFail()
                 }
             }
@@ -88,7 +88,7 @@ class Esp32BleManager(private val context: Context) {
 
                     if (characteristic != null) {
                         gatt.setCharacteristicNotification(characteristic, true)
-                        Log.d("BLE", "À escuta de respostas do ESP32...")
+                        AppLog.d("BLE", "À escuta de respostas do ESP32...")
                     }
 
                     Handler(Looper.getMainLooper()).post { onConnected() }
@@ -102,7 +102,7 @@ class Esp32BleManager(private val context: Context) {
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
                 if (characteristic.uuid == CHAR_UUID) {
                     val response = characteristic.value.toString(Charsets.UTF_8).trim()
-                    Log.d("BLE", "Mensagem recebida do ESP32: $response")
+                    AppLog.d("BLE", "Status received from device: ${if (response == "WIFI_OK" || response == "WIFI_FAIL") response else "<unrecognised>"}")
 
                     Handler(Looper.getMainLooper()).post {
                         if (response == "WIFI_OK") {

@@ -2,6 +2,7 @@
 
 package com.smartclothesline.esntendalapp.ui.screens
 
+import com.smartclothesline.esntendalapp.utils.AppLog
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,18 +72,18 @@ fun DeviceSettingsScreen(
 
                     if (me != null) {
                         myRole = me.role
-                        android.util.Log.d("DEBUG_ESTENDAL", "ROLE ENCONTRADA: ${me.role} para o e-mail: ${me.email}")
+                        AppLog.d("DEVICE_SETTINGS", "Role resolved: ${me.role}")
                     } else {
                         myRole = "member"
-                        android.util.Log.d("DEBUG_ESTENDAL", "E-mail não encontrado na lista, assumindo member.")
+                        AppLog.d("DEVICE_SETTINGS", "Current user not in guest list, assuming member")
                     }
                 } else {
-                    android.util.Log.e("DEBUG_ESTENDAL", "Erro API: ${response.code()}")
+                    AppLog.e("DEVICE_SETTINGS", "Guest list API error: ${response.code()}")
                     myRole = "member"
                 }
             }
             override fun onFailure(call: Call<GetGuestsResponse>, t: Throwable) {
-                android.util.Log.e("DEBUG_ESTENDAL", "Falha rede: ${t.message}")
+                AppLog.e("DEVICE_SETTINGS", "Guest list network failure: ${t.javaClass.simpleName}")
                 myRole = "member"
             }
         })

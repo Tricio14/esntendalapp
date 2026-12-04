@@ -38,6 +38,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // Needed for BuildConfig.DEBUG (HTTP/app logging is debug-only).
+        buildConfig = true
     }
 }
 
@@ -56,7 +58,7 @@ dependencies {
     // --- NETWORK: RETROFIT & GSON ---
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    // --- LOGGING (ver os erros no Logcat) ---
+    // --- LOGGING: only used in debug builds (see RetrofitClient / HttpLogPolicy) ---
     implementation("com.squareup.okhttp3:logging-interceptor:4.11.0")
     implementation("androidx.browser:browser:1.8.0")
     testImplementation(libs.junit)
