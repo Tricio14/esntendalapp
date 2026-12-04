@@ -3,6 +3,7 @@
 package com.smartclothesline.esntendalapp.ui.screens
 
 import android.widget.Toast
+import com.smartclothesline.esntendalapp.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -111,7 +112,7 @@ fun SettingsScreen(
             Row(modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.72f), RoundedCornerShape(20.dp)).border(1.dp, colorCyan.copy(alpha = 0.14f), RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(36.dp).background(colorCyan.copy(alpha = 0.1f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Checkroom, contentDescription = null, tint = colorCyan, modifier = Modifier.size(20.dp)) }
                 Spacer(modifier = Modifier.width(14.dp))
-                Column { Text("Estendal Inteligente", fontSize = 13.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark); Text("Secagem Conectada & Eficiente · v3.1.0", fontSize = 11.sp, color = Color(0xFF7AAFC8)) }
+                Column { Text("Estendal Inteligente", fontSize = 13.sp, fontWeight = FontWeight.Black, color = colorPrimaryDark); Text("Secagem Conectada & Eficiente · v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Color(0xFF7AAFC8)) }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -155,7 +156,7 @@ fun SettingsScreen(
             Button(onClick = onLogout, colors = ButtonDefaults.buttonColors(containerColor = colorCyan.copy(alpha = 0.04f)), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(56.dp).border(1.5.dp, Color(0xFF0099B8).copy(alpha = 0.2f), RoundedCornerShape(20.dp)), elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)) {
                 Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color(0xFF0099B8), modifier = Modifier.size(18.dp)); Spacer(modifier = Modifier.width(8.dp)); Text("Sair da Conta", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0099B8))
             }
-            Text("Estendal Inteligente v3.1.0 · © 2026", fontSize = 11.sp, color = Color(0xFFB0D0DE), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
+            Text("Estendal Inteligente v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Color(0xFFB0D0DE), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
@@ -188,7 +189,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(estendal.nome, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorPrimaryDark)
-                            Text("Online · Firmware v2.4.1", fontSize = 12.sp, color = Color(0xFF7AAFC8))
+                            Text("Tocar para gerir", fontSize = 12.sp, color = Color(0xFF7AAFC8))
                         }
                         Icon(Icons.Rounded.Settings, contentDescription = "Definições", tint = colorCyan)
                     }

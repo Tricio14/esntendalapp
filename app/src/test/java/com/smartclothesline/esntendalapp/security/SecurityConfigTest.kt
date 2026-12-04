@@ -99,6 +99,33 @@ class SecurityConfigTest {
         assertTrue(root.children("device-transfer").single().excludesTokenPrefs())
     }
 
+    // --- Permissions & build hardening --------------------------------------
+
+    @Test
+    fun locationAndLegacyBluetoothPermissionsAreLimitedToAndroid11() {
+        val limited = setOf(
+            "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION",
+            "android.permission.BLUETOOTH", "android.permission.BLUETOOTH_ADMIN",
+        )
+        val perms = xml("AndroidManifest.xml").children("uses-permission")
+            .associateBy { it.getAttributeNS(androidNs, "name") }
+        limited.forEach { name ->
+            val p = perms[name] ?: error("$name not declared")
+            assertEquals("$name must have maxSdkVersion=30", "30", p.getAttributeNS(androidNs, "maxSdkVersion"))
+        }
+        val scan = perms.getValue("android.permission.BLUETOOTH_SCAN")
+        assertEquals("neverForLocation", scan.getAttributeNS(androidNs, "usesPermissionFlags"))
+    }
+
+    @Test
+    fun releaseBuildIsMinified() {
+        val gradle = File(mainDir, "../../build.gradle.kts").readText()
+        val release = gradle.substringAfter("release {").substringBefore("}")
+        assertTrue("release build must enable R8", Regex("isMinifyEnabled\\s*=\\s*true").containsMatchIn(release))
+        val rules = File(mainDir, "../../proguard-rules.pro").readText()
+        assertTrue("API models must be kept for Gson", "-keep class com.smartclothesline.esntendalapp.api.**" in rules)
+    }
+
     // --- Logging -----------------------------------------------------------
 
     @Test
